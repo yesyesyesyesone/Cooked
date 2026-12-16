@@ -106,38 +106,61 @@ Most people don't pay for every subscription, so each agent gets its own slash c
 
 ---
 
-## Slide Rotation (Retention-Engineered Story Flow)
+## Slide Rotation (Wrapped-Style Pacing)
 
-Ordered across **5 acts** so every slide hooks the viewer into scrolling to the next—opening a mystery loop on Slide 1 (*"How Cooked Are You?"*) that doesn't pay off until the finale, with interactive quizzes spaced out to keep engagement high:
+Paced like a real Spotify Wrapped: it starts soft and personal, builds intensity slide by slide, and saves the biggest awards and the final Cooked verdict for the end. Backgrounds follow the same arc: calm patterns early, then kitchen, loot and trophy energy peaking late.
 
-### Act 1 — The Hook (Nostalgia → Scale → Money Shock)
-1. **Intro Splash — "How Cooked Are You?"** *(opens the curiosity loop + shows how many agents were found on your machine—without revealing your Cooked % yet)*
-2. **First Ever Prompt** *(instant personal hook: the exact first sentence you typed in 2026)*
-3. **⏰ Total Hours With Each Agent** *(relatable human scale first: grand total hours talking to AI + breakdown per agent)*
-4. **Total Tokens & 📚 Harry Potter Meter** *(scale jumps: total tokens burned → how many Harry Potter books + Words per 1M Tokens)*
-5. **💸 The API Bill, Cache Savings & Subscription ROI** *(jaw-drop shock: what it would've cost on API keys, cache dollars saved, biggest single chat & biggest project)*
+**Intro Card — "Let's see how cooked your 2026 was..."** *(soft opener that builds curiosity without revealing your Cooked % yet)*
 
-### Act 2 — Interactive Reveals (Make Them Tap)
-6. **❓ Pop Quiz #1 → 🏁 Monthly Harness Sprint Race** *("Guess your #1 agent" → animated Jan → Dec race chart + Same-Minute Two-Timing + Relationship Status)*
-7. **🧠 Brainstormer vs. 💻 Coder of the Year** *(clean head-to-head contrast: who did the thinking vs. who wrote the code)*
-8. **❓ Pop Quiz #2 → 🎡 Model of the Year (Spinning Wheel + 🥇 Top 3 Podium)** *(tap-to-spin dopamine hit → lands on #1 model → Olympic Top 3 podium)*
+### Phase 1 — Soft Opener (Writing, Words & Origin)
+1. First Ever Prompt
+2. 🗣️ Most Used Words
+3. ⚡ Shortest vs. Longest Prompt
+4. 💬 Most Common Agent Responses
+5. 📚 Harry Potter Meter
+6. 📝 Words per 1 Million Tokens
+7. Total Tokens Used
+8. ⏰ Total Hours With Each Agent
 
-### Act 3 — The Grind & Suspense (Visual Candy → Panic Spike)
-9. **🗓️ Most Active Time Heatmap, 🕒 Peak Hour & 🦉 Vampire Index** *(Dark Green → Light Green → Yellow → Red → Blank hourly chart + exact Peak Hour of the day + 3AM score + Longest Streak & Biggest Single Day)*
-10. **⏳ Longest Session & Spinner Tax** *(your biggest marathon chat + total hours spent staring at a loading spinner)*
-11. **🚀 Ship Count, 🌐 Top Sites, ⌨️ Terminal Spam & 🧑‍💼 Helper Army** *(GitHub pushes/merges, top domains your agent looked up, most-run shell commands, and total subagents hired)*
-12. **📂 Files You Couldn't Leave Alone & 💥 Doom Loops** *(the file you edited 184 times + your most cursed back-to-back fix loop)*
-13. **🚨 Close Calls (Secret Leak Near-Misses)** *(sudden suspense spike: "Hold on… we found X raw API keys you pasted in chat")*
+### Phase 2 — Rhythm & Daily Grind
+9. 🗓️ Most Active Time Heatmap
+10. 🕒 Peak Hour & 🦉 Vampire Index
+11. 🔥 Longest Coding Streak
+12. 💥 Biggest Single Day
+13. Longest Session
+14. ⏳ Spinner Tax
+15. 🌐 Top Sites Your Agent Looked Up
+16. ⌨️ Most Run Terminal Command
+17. 🚀 GitHub Pushes & Merges
+18. 🧑‍💼 Helper Agents Hired
 
-### Act 4 — The Roast Climax (Peak Laughs & Screenshots)
-14. **🗣️ Most Used Words & 💬 Most Common Agent Responses** *(Shortest vs. Longest prompt, top words, what your agents repeated most + `"You're absolutely right!"` counter)*
-15. **😇 Polite Meter & AI Survival Score** *(Saint → AI's #1 Target + Peak Crashout Timestamp)*
-16. **🪦 Side-Project Graveyard** *(guaranteed laugh: tombstones for repos you obsessed over for 48 hours and abandoned)*
-17. **❓ Pop Quiz #3 → 🎂 Developer Age, Coding Eras, 📖 Year as a Book & 🌈 Prompt Aura** *(interactive age slider guess → chronological eras → custom book cover + swirling 2-color aura)*
+### Phase 3 — Turn Up the Heat (Money, Chaos & Roasts)
+19. 📁 Most Tokens on One Project
+20. 💬 Most Tokens in One Chat
+21. API Key Cost
+22. 📈 Subscription ROI
+23. 💰 Prompt Cache Savings
+24. 📂 Files You Couldn't Leave Alone
+25. 💥 Agent Friction & Doom Loops
+26. 🚨 Close Calls
+27. 😇 Polite Meter & AI Survival Score
+28. 💔 Same-Minute Two-Timing
+29. 🪦 Side-Project Graveyard
 
-### Act 5 — Collectible Finale (Maximum Sharing)
-18. **🃏 Collectible Agent Trading Cards** *(swipeable cards for your top agents/models with 1–1,000 Power Scores)*
-19. **🔥 Final Reveal — The Cooked Meter (`0–100%`) & 🧾 Pull-Out CVS Receipt** *(pays off Slide 1's hook: Raw → Burnt to Charcoal + Work-Safe Blur + PNG / 9:16 Video / GitHub README Badge / 1v1 Friend Blend)*
+### Phase 4 — The Big Awards
+30. 🏁 Monthly Harness Sprint Race
+31. Most Used Agent
+32. 🧠 Brainstormer of the Year
+33. 💻 Coder of the Year
+34. Most Used Model
+35. 🎡 Model of the Year (Spinning Wheel)
+36. 🥇 Top 3 Model Podium
+
+### Phase 5 — Identity & Grand Finale
+37. 🎂 Developer Age & Coding Eras
+38. 📖 Your Year as a Book & 🌈 Prompt Aura
+39. 🔥 The Cooked Meter *(final verdict: pays off the Intro Card's question)*
+40. 🃏 Trading Cards, 🧾 CVS Receipt & Sharing
 
 ---
 
