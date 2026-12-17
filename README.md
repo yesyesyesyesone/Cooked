@@ -10,7 +10,11 @@
 </p>
 
 <p align="center">
-  <a href="https://cooked-7752ee.gitlab.io/"><b>Website</b></a> ·
+  <a href="https://cooked-7752ee.gitlab.io/"><b>🌐 cooked-7752ee.gitlab.io</b></a>
+</p>
+
+<p align="center">
+  <a href="https://cooked-7752ee.gitlab.io/">Website</a> ·
   <a href="#-get-cooked">Install</a> ·
   <a href="#-tonights-menu">The menu</a> ·
   <a href="#-closed-kitchen">Privacy</a>
@@ -24,7 +28,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/hero.jpg" alt="The Cooked homepage: 'How cooked was your year?' next to a kitchen receipt" width="100%">
+  <a href="https://cooked-7752ee.gitlab.io/"><img src="docs/hero.jpg" alt="The Cooked homepage: 'How cooked was your year?' next to a kitchen receipt" width="100%"></a>
 </p>
 
 ## 🎬 See it cook
@@ -67,7 +71,7 @@ curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh
 powershell -ExecutionPolicy Bypass -c "irm https://cooked-7752ee.gitlab.io/run.ps1 | iex"
 ```
 
-Your browser opens on `localhost` with your slides a few seconds later.
+Your browser opens on `localhost` with your slides a few seconds later. More on the website: **[cooked-7752ee.gitlab.io](https://cooked-7752ee.gitlab.io/)**
 
 ### The recipe
 
