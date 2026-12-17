@@ -9,8 +9,12 @@
   Wrapped for your AI coding agents. Cooked reads the chat logs Claude Code, Codex, Cursor and friends already keep on your machine, then serves your whole year as a swipeable deck.
 </p>
 
+<h3 align="center">
+  <a href="https://cooked-7752ee.gitlab.io/">🌐 cooked-7752ee.gitlab.io</a>
+</h3>
+
 <p align="center">
-  <a href="https://cooked-7752ee.gitlab.io/"><b>🌐 cooked-7752ee.gitlab.io</b></a>
+  <a href="https://cooked-7752ee.gitlab.io/"><img src="https://img.shields.io/badge/%F0%9F%8D%B3%20Open%20the%20website-cooked--7752ee.gitlab.io-FF4D00?style=for-the-badge&labelColor=141210" height="44" alt="Open the website: cooked-7752ee.gitlab.io"></a>
 </p>
 
 <p align="center">
