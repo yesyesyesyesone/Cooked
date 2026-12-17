@@ -43,7 +43,7 @@ function installAllAgentSkills() {
       console.log(`  - ${t.name} skipped (${err.code || err.message})`);
     }
   }
-  console.log('\nDone! Type /cooked inside any agent or run `npx cooked` in terminal.\n');
+  console.log('\nDone! Type /cooked inside any agent or run `npx cooked-wrapped` in terminal.\n');
 }
 
 function openBrowser(url) {

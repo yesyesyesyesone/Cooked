@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked — Wrapped for your AI coding agents</title>
+<meta name="description" content="Cooked scans the chat logs your AI coding agents already save, and serves your whole year as a swipeable Wrapped on localhost. One command. Nothing leaves your machine.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="logo" href="#top" aria-label="Cooked home">
+    <svg viewBox="0 0 64 40" aria-hidden="true">
+      <!-- handle: metal neck + orange grip with hang hole -->
+      <rect x="33" y="17" width="10" height="6" rx="2" fill="#141210"/>
+      <rect x="40" y="15.5" width="22" height="9" rx="4.5" fill="#FF4D00" stroke="#141210" stroke-width="2.5"/>
+      <circle cx="56.5" cy="20" r="1.8" fill="#141210"/>
+      <!-- pan body: rim, cooking surface, shine -->
+      <circle cx="20" cy="20" r="18" fill="#141210"/>
+      <circle cx="20" cy="20" r="14" fill="#3A332C"/>
+      <path d="M8.5 14 A13 13 0 0 1 16 7.3" fill="none" stroke="#FAF5E8" stroke-width="2" stroke-linecap="round" opacity=".55"/>
+      <!-- fried egg -->
+      <path d="M13 21c-1.6-4.3 2.4-8 6.4-7 2.1-1.9 6.4-.6 6.6 2.9 2.6 1.7 1.6 6.2-1.4 6.8-.9 3-5.5 3.9-7.6 1.6-2.6.5-4.9-1.6-4-4.3z" fill="#FAF5E8"/>
+      <circle cx="19.5" cy="19.5" r="3.6" fill="#FFE047" stroke="#E0A400" stroke-width="1"/>
+    </svg>
+    <span>Cooked</span>
+  </a>
+  <nav class="links">
+    <a href="#recipe">How it works</a>
+    <a href="#menu">The menu</a>
+    <a href="#doneness">Doneness</a>
+    <a href="#kitchen">Privacy</a>
+  </nav>
+  <a class="btn btn-ink small" href="https://github.com/yesyesyesyesone/Cooked">GitHub</a>
+</header>
+
+<main id="top">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="heat" aria-hidden="true"></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <h1>How <em>cooked</em> was your year?</h1>
+        <p class="lede">Wrapped for your AI coding agents. Cooked reads the chat logs Claude Code, Codex, Cursor and friends already keep on your machine, then serves your whole year as a swipeable deck.</p>
+
+        <div class="cta-row">
+          <button class="cmd" type="button" data-copy="npx cooked-wrapped" aria-label="Copy command: npx cooked-wrapped">
+            <span class="prompt">$</span> npx cooked-wrapped
+            <span class="copy-tag">copy</span>
+          </button>
+          <a class="btn btn-cream" href="#menu">See the menu</a>
+        </div>
+        <p class="needs">Needs Node 22.5 or newer · opens in your browser on localhost</p>
+
+        <ul class="facts">
+          <li><b>~2s</b> to scan a whole year</li>
+          <li><b>0</b> logins, accounts or uploads</li>
+          <li><b>40</b> slides, five courses</li>
+        </ul>
+      </div>
+
+      <!-- receipt sticker -->
+      <figure class="receipt-wrap">
+       <span class="order-up" aria-hidden="true">ORDER UP</span>
+       <div class="receipt" role="img" aria-label="Sample Cooked receipt: 412.8M tokens, 1,186 hours, doneness Deep Fried">
+        <div class="r-head">
+          <strong>COOKED</strong>
+          <span>KITCHEN RECEIPT · SAMPLE</span>
+        </div>
+        <dl>
+          <div><dt>Tokens burned</dt><dd>412.8M</dd></div>
+          <div><dt>Hours at the stove</dt><dd>1,186</dd></div>
+          <div><dt>"You're absolutely right!"</dt><dd>×947</dd></div>
+          <div><dt>Peak hour</dt><dd>2:00 AM</dd></div>
+          <div><dt>Most edited file</dt><dd>page.tsx</dd></div>
+        </dl>
+        <div class="r-total">
+          <span>DONENESS</span>
+          <span class="stamp">DEEP FRIED</span>
+        </div>
+        <p class="r-foot">thank you for coding with us</p>
+       </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- TASTE -->
+  <section class="section taste" id="taste">
+    <h2 class="section-title">A taste of what comes out of the oven.</h2>
+    <ul class="slides">
+      <li><img src="img/slide-responses.jpg" width="550" height="972" loading="lazy" alt="Slide: what your agents said the most. 'Done! Here is what changed' leads with 74 times, then 'Let me check…' 45 times."></li>
+      <li><img src="img/slide-peak-hour.jpg" width="550" height="972" loading="lazy" alt="Slide: your busiest hour of the day is 5:00 PM, with 416 prompts at that hour, shown on a clock."></li>
+      <li><img src="img/slide-files.jpg" width="550" height="972" loading="lazy" alt="Slide: files your agent edited most. index.html leads with 158 edits."></li>
+      <li><img src="img/slide-cooked-meter.jpg" width="550" height="972" loading="lazy" alt="Slide: the Cooked Meter reads 90 percent, Deep Fried."></li>
+    </ul>
+    <p class="taste-note">Real slides from the app, filled with sample data. Yours use your own logs.</p>
+  </section>
+
+  <!-- RECIPE -->
+  <section class="section" id="recipe">
+    <div class="recipe-layout">
+      <h2>The recipe takes three steps and no sign-up.</h2>
+      <article class="recipe-card">
+        <header class="recipe-top">
+          <h3>Your year, cooked</h3>
+          <dl class="recipe-meta">
+            <div><dt>Serves</dt><dd>1 developer</dd></div>
+            <div><dt>Prep</dt><dd>0 min</dd></div>
+            <div><dt>Cook</dt><dd>~2 s</dd></div>
+          </dl>
+        </header>
+        <ol class="method">
+          <li>
+            <h4>Prep</h4>
+            <p>Run <code>npx cooked-wrapped</code> in your terminal for every agent at once. Want it per agent? Run <code>npx cooked-wrapped install</code> once, then type <code>/cooked</code> inside any of them.</p>
+          </li>
+          <li>
+            <h4>Cook</h4>
+            <p>It reads the log folders your agents already save and crunches the year in about two seconds.</p>
+          </li>
+          <li>
+            <h4>Serve</h4>
+            <p>Your browser opens on localhost. Swipe through, laugh, screenshot the worst slide.</p>
+          </li>
+        </ol>
+      </article>
+    </div>
+  </section>
+
+  <!-- PRIVACY + AGENTS -->
+  <section class="section" id="kitchen">
+    <h2 class="section-title">Closed kitchen: nothing leaves your machine.</h2>
+    <div class="split">
+      <div class="card private">
+        <ul class="promises">
+          <li><b>No login, no account, no upload.</b> Cooked reads files that are already on your laptop.</li>
+          <li><b>Local only.</b> Your Wrapped is served from 127.0.0.1, and the scan is cached in <code>~/.cooked</code> so the next run is instant.</li>
+          <li><b>Work-Safe mode.</b> One tap swaps repo and file names for aliases and blurs raw quotes before you screenshot.</li>
+          <li><b>Open source, MIT.</b> <a class="inline-link" href="https://github.com/yesyesyesyesone/Cooked/tree/main/scanner">Read the scanner</a> and see exactly what it opens.</li>
+        </ul>
+      </div>
+      <div class="card ingredients">
+        <h3>The folders it reads</h3>
+        <dl class="folders">
+          <div><dt>Claude Code</dt><dd>~/.claude/projects</dd></div>
+          <div><dt>Codex</dt><dd>~/.codex/sessions</dd></div>
+          <div><dt>Cursor</dt><dd>Cursor/User/workspaceStorage</dd></div>
+          <div><dt>Gemini CLI</dt><dd>~/.gemini/tmp</dd></div>
+          <div><dt>Antigravity</dt><dd>~/.gemini/antigravity</dd></div>
+          <div><dt>OpenCode</dt><dd>~/.local/share/opencode</dd></div>
+        </dl>
+        <p class="note">Not installed? Cooked skips it.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- MENU -->
+  <section class="section menu-wrap" id="menu">
+    <h2 class="section-title">Tonight's menu: five courses, forty slides.</h2>
+    <div class="menu">
+      <article class="course">
+        <span class="course-n">I</span>
+        <div>
+          <h3>Starters</h3>
+          <p>Your first prompt of the year, most-used words, your laziest one-word prompt next to your longest rant.</p>
+        </div>
+      </article>
+      <article class="course">
+        <span class="course-n">II</span>
+        <div>
+          <h3>The daily grind</h3>
+          <p>Hours with each agent, longest streak, peak hour, a full-year heatmap and the 3AM Vampire Index.</p>
+        </div>
+      </article>
+      <article class="course">
+        <span class="course-n">III</span>
+        <div>
+          <h3>The bill</h3>
+          <p>Total tokens, what it would cost at API prices, cache savings, and a pull-out receipt in burrito bowls.</p>
+        </div>
+      </article>
+      <article class="course">
+        <span class="course-n">IV</span>
+        <div>
+          <h3>The awards</h3>
+          <p>Spin the Model of the Year wheel, see the podium, crown your Coder and Brainstormer of the year.</p>
+        </div>
+      </article>
+      <article class="course dessert">
+        <span class="course-n">V</span>
+        <div>
+          <h3>The verdict</h3>
+          <p>The Cooked Meter. Zero to a hundred, from Raw all the way to Burnt to Charcoal.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- DONENESS -->
+  <section class="section" id="doneness">
+    <h2 class="section-title">Where do you land on the Cooked Meter?</h2>
+    <div class="meter">
+      <div class="meter-bar" role="img" aria-label="Doneness scale with six levels, from Raw to Burnt to Charcoal"></div>
+      <ol class="meter-labels">
+        <li><i style="--sw:#FAF3DC"></i><b>Raw</b><span>0–14%</span></li>
+        <li><i style="--sw:#F6E58A"></i><b>Rare</b><span>15–34%</span></li>
+        <li><i style="--sw:#F2B04A"></i><b>Medium</b><span>35–54%</span></li>
+        <li><i style="--sw:#EE6A2A"></i><b>Well Done</b><span>55–74%</span></li>
+        <li><i style="--sw:#A8331A"></i><b>Deep Fried</b><span>75–94%</span></li>
+        <li><i style="--sw:#141210"></i><b>Burnt to Charcoal</b><span>95–100%</span></li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- FINAL CTA -->
+  <section class="final">
+    <div class="heat heat-low" aria-hidden="true"></div>
+    <div class="final-inner">
+      <h2>Preheat your terminal.</h2>
+      <button class="cmd big" type="button" data-copy="npx cooked-wrapped" aria-label="Copy command: npx cooked-wrapped">
+        <span class="prompt">$</span> npx cooked-wrapped
+        <span class="copy-tag">copy</span>
+      </button>
+      <p>Needs Node 22.5 or newer.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Cooked · MIT license</span>
+  <span>Made in a very messy kitchen.</span>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const tag = btn.querySelector('.copy-tag');
+      try { await navigator.clipboard.writeText(btn.dataset.copy); tag.textContent = 'copied'; }
+      catch { tag.textContent = 'select it'; }
+      setTimeout(() => (tag.textContent = 'copy'), 1600);
+    });
+  });
+</script>
+</body>
+</html>

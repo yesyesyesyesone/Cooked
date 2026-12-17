@@ -16,11 +16,11 @@ Cooked scans the local chat logs your coding agents already save on your compute
 4. Swipe left/right through your Wrapped.
 
 ```bash
-npx cooked
+npx cooked-wrapped
 ```
 
 ### Run Individually Inside Any Agent
-Most people don't pay for every subscription, so each agent gets its own slash command. Run `/cooked` inside one agent to see your Wrapped for **that agent alone**, or run `npx cooked` in your terminal to combine **all** of your agents together.
+Most people don't pay for every subscription, so each agent gets its own slash command. Run `/cooked` inside one agent to see your Wrapped for **that agent alone**, or run `npx cooked-wrapped` in your terminal to combine **all** of your agents together.
 
 | Agent / Harness | In-Agent Command | Local Logs Scanned |
 | --- | --- | --- |

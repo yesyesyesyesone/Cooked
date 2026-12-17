@@ -1,9 +1,10 @@
 {
-  "name": "cooked",
+  "name": "cooked-wrapped",
   "version": "0.1.0",
   "description": "Spotify Wrapped for all your AI coding agents — 100% local, ~2s scan, zero login.",
   "type": "module",
   "bin": {
+    "cooked-wrapped": "./bin/cooked.js",
     "cooked": "./bin/cooked.js"
   },
   "scripts": {
