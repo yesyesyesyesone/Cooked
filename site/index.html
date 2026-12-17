@@ -53,14 +53,20 @@
 
         <div class="cta-row">
           <div class="get">
-            <div class="os-tabs" role="group" aria-label="Your computer">
-              <button type="button" data-os="unix" aria-pressed="true">Mac / Linux</button>
-              <button type="button" data-os="win" aria-pressed="false">Windows</button>
+            <div class="get-row">
+              <span class="os-label">macOS / Linux <small>in Terminal</small></span>
+              <button class="cmd" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy the macOS and Linux command">
+                <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
+                <span class="copy-tag">copy</span>
+              </button>
             </div>
-            <button class="cmd" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy command">
-              <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
-              <span class="copy-tag">copy</span>
-            </button>
+            <div class="get-row">
+              <span class="os-label">Windows <small>in PowerShell</small></span>
+              <button class="cmd" type="button" data-copy="irm https://cooked-7752ee.gitlab.io/run.ps1 | iex" aria-label="Copy the Windows command">
+                <span class="prompt">&gt;</span> <span class="cmd-text">irm https://cooked-7752ee.gitlab.io/run.ps1 | iex</span>
+                <span class="copy-tag">copy</span>
+              </button>
+            </div>
           </div>
           <a class="btn btn-cream" href="#menu">See the menu</a>
         </div>
@@ -231,10 +237,22 @@
     <div class="heat heat-low" aria-hidden="true"></div>
     <div class="final-inner">
       <h2>Preheat your terminal.</h2>
-      <button class="cmd big" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy command">
-        <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
-        <span class="copy-tag">copy</span>
-      </button>
+      <div class="get big">
+            <div class="get-row">
+              <span class="os-label">macOS / Linux <small>in Terminal</small></span>
+              <button class="cmd" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy the macOS and Linux command">
+                <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
+                <span class="copy-tag">copy</span>
+              </button>
+            </div>
+            <div class="get-row">
+              <span class="os-label">Windows <small>in PowerShell</small></span>
+              <button class="cmd" type="button" data-copy="irm https://cooked-7752ee.gitlab.io/run.ps1 | iex" aria-label="Copy the Windows command">
+                <span class="prompt">&gt;</span> <span class="cmd-text">irm https://cooked-7752ee.gitlab.io/run.ps1 | iex</span>
+                <span class="copy-tag">copy</span>
+              </button>
+            </div>
+          </div>
       <p class="needs">Nothing to install first. Paste it, and your slides open in a few seconds.</p>
     </div>
   </section>
@@ -246,19 +264,6 @@
 </footer>
 
 <script>
-  // Mac/Linux vs Windows command; guess from the visitor's computer, let them switch
-  const CMDS = { unix: { text: 'curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh', prompt: '$' }, win: { text: 'irm https://cooked-7752ee.gitlab.io/run.ps1 | iex', prompt: '>' } };
-  const setOS = os => {
-    document.querySelectorAll('.os-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.os === os)));
-    document.querySelectorAll('.cmd').forEach(btn => {
-      btn.dataset.copy = CMDS[os].text;
-      btn.querySelector('.cmd-text').textContent = CMDS[os].text;
-      btn.querySelector('.prompt').textContent = CMDS[os].prompt;
-    });
-  };
-  document.querySelectorAll('.os-tabs button').forEach(b => b.addEventListener('click', () => setOS(b.dataset.os)));
-  if (/Win/i.test(navigator.userAgentData?.platform || navigator.platform || '')) setOS('win');
-
   document.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const tag = btn.querySelector('.copy-tag');

@@ -309,18 +309,16 @@ h3 { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.03em
 }
 
 /* get-the-command: OS switch + long one-liner */
-.get { display: grid; gap: 10px; max-width: 100%; }
-.os-tabs { display: inline-flex; gap: 6px; }
-.os-tabs button {
-  padding: 6px 14px; border: 2.5px solid var(--ink); border-radius: 99px;
-  background: rgba(250, 245, 232, .7); font-weight: 800; font-size: 14px;
-}
-.os-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+.get { display: grid; gap: 14px; max-width: 100%; }
+.get-row { display: grid; gap: 6px; justify-items: start; }
+.os-label { font-weight: 800; font-size: 15px; padding: 6px 12px; background: rgba(250, 245, 232, .88); border-radius: 8px; }
+.os-label small { font-weight: 600; font-size: 13px; }
+.get.big { justify-items: center; }
+.get.big .get-row { justify-items: center; }
 .cmd { max-width: 100%; text-align: left; }
 .cmd-text { font-size: 16px; overflow-wrap: anywhere; }
-.cmd.big .cmd-text { font-size: 20px; }
+.get.big .cmd-text { font-size: 18px; }
 .needs { display: inline-block; margin-top: 14px; padding: 6px 12px; background: rgba(250, 245, 232, .88); border-radius: 10px; color: var(--ink); font-size: 15px; font-weight: 700; }
 @media (max-width: 920px) {
-  .cmd-text, .cmd.big .cmd-text { font-size: 14px; }
-  .cmd.big { padding: 14px 14px 14px 18px; }
+  .cmd-text, .get.big .cmd-text { font-size: 14px; }
 }
