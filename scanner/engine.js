@@ -131,7 +131,7 @@ function forEachHourSlice(a, b, cb) {
 }
 
 export function buildWrappedData(scanResult) {
-  const { sessions, scanMs, cacheHits, parsedFresh } = scanResult;
+  const { sessions, scanMs, cacheHits, parsedFresh, browserSources = [], blockedSources = [] } = scanResult;
   const sorted = [...sessions].sort((a, b) => a.startedAt - b.startedAt);
 
   let totalInput = 0;
@@ -782,6 +782,9 @@ export function buildWrappedData(scanResult) {
       parsedFresh,
       sessionCount: sorted.length,
       harnessCount: harnessesRanked.length,
+      webSessions: sorted.filter((s) => s.web).length,
+      browserSources,
+      blockedSources,
     },
     totals: {
       tokens: totalTokens,

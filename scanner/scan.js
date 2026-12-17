@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
+import { scanBrowsersAndApps } from './browsers.js';
 
 const CACHE_DIR = path.join(os.homedir(), '.cooked');
 // v2: the per-file cache stores per-record data (each API call, prompt, tool call, event timestamp)
@@ -863,13 +864,14 @@ function assembleSessions(parts) {
   for (const p of ordered) {
     let s = byId.get(p.id);
     if (!s) {
-      s = { id: p.id, harness: p.harness, project: null, cwd: '', side: true, est: false, ev: [], us: [], um: [], am: [], tl: [], errs: 0 };
+      s = { id: p.id, harness: p.harness, project: null, cwd: '', side: true, est: false, web: false, ev: [], us: [], um: [], am: [], tl: [], errs: 0 };
       byId.set(p.id, s);
     }
     if ((!s.project || s.project === 'unknown') && p.project) s.project = p.project;
     if (!s.cwd && p.cwd) s.cwd = p.cwd;
     if (!p.side) s.side = false;
     s.est = s.est || p.est;
+    if (p.web) s.web = true;
 
     if (!seenEvents.has(p.harness)) seenEvents.set(p.harness, new Set());
     const evSeen = seenEvents.get(p.harness);
@@ -922,7 +924,8 @@ function assembleSessions(parts) {
 
   const sessions = [];
   for (const s of byId.values()) {
-    if (s.um.length === 0 && s.us.length === 0) continue;
+    // Browser chats and app time have visit/usage times but no prompts or tokens
+    if (s.um.length === 0 && s.us.length === 0 && !(s.web && s.ev.length)) continue;
     s.ev.sort((a, b) => a - b);
     s.us.sort((a, b) => a[1] - b[1]);
     s.um.sort((a, b) => (a.ts || 0) - (b.ts || 0));
@@ -998,6 +1001,7 @@ function assembleSessions(parts) {
       codeWrites,
       secretPastes,
       estimatedTokens: s.est,
+      web: s.web,
     });
   }
   return { sessions, dupes };
@@ -1121,13 +1125,20 @@ export async function scanAllHarnesses({ harnessFilter = null, useCache = true, 
     if (safeStat(hist)) parts.push(...parseClaudeHistory(hist, new Set(parts.map((x) => x.id))));
   }
 
+  // AI websites in every browser and desktop AI app time (not cached: histories change every minute)
+  let browsing = { sources: [], blocked: [] };
+  if (!harnessFilter || /^(web|browser|browsers|apps)$/i.test(harnessFilter)) {
+    browsing = scanBrowsersAndApps(home);
+    parts.push(...browsing.parts);
+  }
+
   // Only rewrite the cache when something changed (fresh parse or a file disappeared)
   const dropped = Object.keys(cache.files).some((k) => !(k in nextFiles));
   if (useCache && (todo.length > 0 || dropped)) saveCache({ v: CACHE_VERSION, files: nextFiles });
 
   const { sessions, dupes } = assembleSessions(parts);
   const scanMs = Math.round(performance.now() - t0);
-  return { sessions, scanMs, cacheHits, parsedFresh: todo.length, dupes, threads: nThreads > 1 && totalBytes > 64 * 1024 * 1024 ? nThreads : 1 };
+  return { sessions, scanMs, cacheHits, parsedFresh: todo.length, dupes, browserSources: browsing.sources, blockedSources: browsing.blocked, threads: nThreads > 1 && totalBytes > 64 * 1024 * 1024 ? nThreads : 1 };
 }
 
 // Biggest files first, each worker takes the next file when it finishes one

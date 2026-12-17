@@ -81,6 +81,12 @@ console.log(
 console.log(
   `   Tokens: ${(wrapped.totals.tokens / 1e6).toFixed(1)}M | Est. API Cost: $${wrapped.totals.apiCostUsd} | Cooked: ${wrapped.cookedMeter.score}% (${wrapped.cookedMeter.tier})`
 );
+const webVisits = wrapped.meta.browserSources.reduce((a, x) => a + x.visits, 0);
+console.log(`   Browsers & apps: ${wrapped.meta.webSessions} AI chats/app days from ${wrapped.meta.browserSources.length} browser profile(s), ${webVisits} history rows checked`);
+if (wrapped.meta.blockedSources.length) {
+  console.log(`   Locked by macOS: ${wrapped.meta.blockedSources.join(', ')}. To include them, give your terminal Full Disk Access`);
+  console.log('   (System Settings > Privacy & Security > Full Disk Access), then run Cooked again.');
+}
 
 if (scanOnly) process.exit(0);
 
