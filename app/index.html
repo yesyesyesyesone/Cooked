@@ -610,6 +610,8 @@
   let D;
   try { D = await (await fetch('data.json', { cache: 'no-store' })).json(); }
   catch { try { D = await (await fetch('/api/cooked')).json(); } catch { D = null; } }
+  // No local scan (e.g. the hosted GitHub Pages demo): fall back to fake sample data
+  if (!D) { try { D = await (await fetch('demo-data.json')).json(); } catch { D = null; } }
   document.getElementById('loading').remove();
   if (!D) { document.body.insertAdjacentHTML('beforeend', '<div class="loading">No data yet — run <code>node bin/cooked.js --scan-only</code></div>'); return; }
   const T = D.totals;
