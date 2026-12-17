@@ -170,6 +170,8 @@ export function buildWrappedData(scanResult) {
   const chatRoles = {}; // model -> { chats, planChats, planPrompts, prompts }
   const wordCounts = {};
   const fileCounts = {};
+  const fileProjects = {};
+  const harnessMonths = {}; // harness -> months with at least one prompt (some old months have prompts but no token logs) // file name -> { project: edits }, so "index.html" can say which index.html
   const cmdCounts = {};
   const siteCounts = {};
   const openerCounts = {};
@@ -412,6 +414,8 @@ export function buildWrappedData(scanResult) {
 
     for (const [f, c] of Object.entries(s.editedFiles || {})) {
       fileCounts[f] = (fileCounts[f] || 0) + c;
+      const fp = (fileProjects[f] ||= {});
+      fp[proj] = (fp[proj] || 0) + c;
     }
     for (const [cmd, c] of Object.entries(s.commands || {})) {
       const baseCmd = baseCommand(cmd);
@@ -429,14 +433,17 @@ export function buildWrappedData(scanResult) {
       if (isSystemNoise(m.text, m.fullLen)) continue;
       totalPrompts++;
       totalUserWords += m.words || 0;
+      ((harnessMonths[h] ||= new Set())).add(monthKey(m.ts || s.startedAt));
       promptTimeline.push({ ts: m.ts, harness: h });
 
-      if (searchItems.length < 2500 && m.text.length >= 4) {
+      if (searchItems.length < 8000 && m.text.length >= 4) {
         searchItems.push({
           h,
           p: proj,
           d: dateKey(m.ts || s.startedAt),
-          t: m.text.slice(0, 220),
+          t: m.text.slice(0, 280),
+          s: s.id,
+          ts: m.ts || s.startedAt,
         });
       }
 
@@ -539,7 +546,10 @@ export function buildWrappedData(scanResult) {
   // Ranked lists
   const harnessesRanked = Object.values(harnessStats).sort((a, b) => b.tokens - a.tokens);
   const modelsRanked = Object.values(modelStats).sort((a, b) => b.tokens - a.tokens);
-  const projectsRanked = Object.values(projectStats).sort((a, b) => b.tokens - a.tokens);
+  // Chats not opened in any folder ("Claude app (no project)", "Antigravity (no project)") aren't projects
+  const isRealProject = (n) => n && n !== 'unknown' && n !== 'home' && !/\(no project\)$/.test(n);
+  const projectsRanked = Object.values(projectStats).filter((p) => isRealProject(p.project)).sort((a, b) => b.tokens - a.tokens);
+  const noProject = Object.values(projectStats).filter((p) => !isRealProject(p.project)).sort((a, b) => b.tokens - a.tokens);
 
   const mostUsedAgent = harnessesRanked[0] || { harness: 'Claude Code', tokens: 0, hours: 0, sessions: 0 };
   const mostUsedModel = modelsRanked[0] || { model: 'claude-opus-5-5', tokens: 0, cost: 0 };
@@ -567,14 +577,16 @@ export function buildWrappedData(scanResult) {
   const activeDates = Object.keys(dayStats).sort();
   let longestStreak = activeDates.length > 0 ? 1 : 0;
   let curStreak = longestStreak;
+  let streakStart = activeDates[0] || null, streakEnd = activeDates[0] || null, curStart = streakStart;
   for (let i = 1; i < activeDates.length; i++) {
     const prev = Date.parse(activeDates[i - 1]);
     const curr = Date.parse(activeDates[i]);
     if (Math.round((curr - prev) / 86_400_000) === 1) {
       curStreak++;
-      if (curStreak > longestStreak) longestStreak = curStreak;
+      if (curStreak > longestStreak) { longestStreak = curStreak; streakStart = curStart; streakEnd = activeDates[i]; }
     } else {
       curStreak = 1;
+      curStart = activeDates[i];
     }
   }
   // One entry per local calendar day with any activity (for the month calendar)
@@ -625,7 +637,7 @@ export function buildWrappedData(scanResult) {
     .filter((p) => {
       const spanDays = (p.lastSeen - p.firstSeen) / 86_400_000;
       const idleDays = (now - p.lastSeen) / 86_400_000;
-      return p.project !== 'unknown' && p.project !== 'claude-scratch' && spanDays <= 3.5 && idleDays >= 5 && p.prompts >= 2;
+      return spanDays <= 3.5 && idleDays >= 5 && p.prompts >= 2;
     })
     .slice(0, 6)
     .map((p) => ({
@@ -691,14 +703,24 @@ export function buildWrappedData(scanResult) {
     };
   });
 
-  // Subscription ROI (assume $20/mo per active harness * active months)
-  const activeMonths = Math.max(1, monthlySprint.length);
-  const estSubPaid = Math.max(20, harnessesRanked.length * 20 * Math.min(12, activeMonths));
+  // Subscription ROI: $20 a month (the cheapest paid plan) for each paid app, only in the months
+  // you actually used it. Antigravity, OpenCode and Gemini CLI have free tiers, so they count as $0.
+  const FREE_HARNESSES = new Set(['Antigravity', 'OpenCode', 'Gemini CLI']);
+  const paidMonths = {};
+  for (const m of monthlySprint) for (const h of Object.keys(m.harnesses || {})) (harnessMonths[h] ||= new Set()).add(m.month);
+  for (const [h, months] of Object.entries(harnessMonths)) if (!FREE_HARNESSES.has(h)) paidMonths[h] = Math.min(12, months.size);
+  const subPaidMonths = Object.values(paidMonths).reduce((a, b) => a + b, 0);
+  const estSubPaid = Math.max(20, subPaidMonths * 20);
   const subRoi = estSubPaid > 0 ? Number((totalCost / estSubPaid).toFixed(1)) : 1;
 
   // Top lists
   const topWords = Object.entries(wordCounts).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([word, count]) => ({ word, count }));
-  const topFiles = Object.entries(fileCounts).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([file, count]) => ({ file, count }));
+  // Ranked per project, so two different index.html files are two entries, each saying where it lives
+  const topFiles = Object.entries(fileProjects)
+    .flatMap(([file, byProj]) => Object.entries(byProj).map(([project, count]) => ({ file, project, count })))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 8);
+  searchItems.sort((a, b) => a.ts - b.ts);
 
   // Languages: every edited file's extension, weighted by how often it was edited
   const LANG = {
@@ -777,6 +799,7 @@ export function buildWrappedData(scanResult) {
       apiCostUsd: Number(totalCost.toFixed(2)),
       cacheSavingsUsd: Number(totalCacheSavings.toFixed(2)),
       estSubPaidUsd: estSubPaid,
+      subPaidMonths: paidMonths,
       subscriptionRoi: subRoi,
       chipotleBowls: Math.max(1, Math.round(totalCost / 11)),
       harryPotterBooks: Number(harryPotterBooks.toFixed(1)),
@@ -795,6 +818,7 @@ export function buildWrappedData(scanResult) {
     harnesses: harnessesRanked,
     models: modelsRanked,
     projects: projectsRanked.slice(0, 10),
+    noProject,
     mostUsedAgent,
     mostUsedModel,
     coderOfYear,
@@ -805,6 +829,7 @@ export function buildWrappedData(scanResult) {
     topProject: projectsRanked[0] || { project: topProjName, tokens: 0, cost: 0, sessions: 0, prompts: 0, hours: 0 },
     longestSession: longestSession || { harness: mostUsedAgent.harness, project: topProjName, hours: 0, minutes: 0, turns: 0, tokens: 0, date: dateKey(Date.now()) },
     longestStreakDays: longestStreak,
+    longestStreak: { days: longestStreak, start: streakStart, end: streakEnd },
     biggestDay,
     days,
     peakHour: {

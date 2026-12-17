@@ -83,6 +83,10 @@
   .hero { font-size: 15.5cqw; line-height: .92; font-weight: 900; letter-spacing: -.05em; overflow-wrap: anywhere; }
   .hero small { display: block; font-size: .34em; letter-spacing: -.02em; line-height: 1.1; margin-top: .15em; }
   .hero.one { white-space: nowrap; overflow-wrap: normal; }   /* e.g. 5.23B stays on one line */
+  .said { display: flex; flex-direction: column; align-items: flex-start; gap: 1.6cqw; margin-top: 1cqw; }
+  .said .you { max-width: 92%; padding: 1.4cqw 2.8cqw; border: max(2px, .5cqw) solid #141210; border-radius: 3cqw 3cqw 3cqw .6cqw; background: #FAF5E8; color: #141210; font-size: 3cqw; font-weight: 600; line-height: 1.3; box-shadow: .6cqw .7cqw 0 #141210; overflow-wrap: anywhere; }
+  .said .btn { margin-top: .6cqw; }
+  .note { position: relative; z-index: 1; align-self: flex-start; padding: 1.2cqw 2.4cqw; border-radius: 2cqw; background: #FAF5E8; color: #141210; border: max(2px, .45cqw) solid #141210; font-size: 2.7cqw; font-weight: 600; line-height: 1.35; }
   .sub { font-size: 3.6cqw; font-weight: 600; line-height: 1.4; text-wrap: pretty; }
   .sub b { font-weight: 900; }
   .quote { font-size: 7cqw; font-weight: 900; letter-spacing: -.03em; line-height: 1.05; text-wrap: balance; }
@@ -618,7 +622,11 @@
 
   // ---------- Helpers ----------
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const big = n => n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + 'B' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'K' : String(Math.round(n));
+  // Rounds down, never up, so a number never claims more than really happened
+  const floorTo = (n, d) => (Math.floor(n * 10 ** d) / 10 ** d).toFixed(d);
+  const big = n => n >= 1e9 ? floorTo(n / 1e9, n >= 1e10 ? 0 : 1) + 'B' : n >= 1e6 ? floorTo(n / 1e6, n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? floorTo(n / 1e3, n >= 1e4 ? 0 : 1) + 'K' : String(Math.floor(n));
+  // A token count as a hero number: "340M tokens" under a billion, "7.4B tokens" above
+  const heroTokens = n => n >= 1e9 ? `${N(+floorTo(n / 1e9, 1), 1)}<small>B tokens</small>` : n >= 1e6 ? `${N(Math.floor(n / 1e6))}<small>M tokens</small>` : `${N(Math.floor(n))}<small> tokens</small>`;
   const int = n => Math.round(n).toLocaleString();
   const usd = n => '$' + Math.round(n).toLocaleString();
   const hrs = h => h >= 10 ? Math.round(h) + 'h' : h >= 1 ? h.toFixed(1) + 'h' : Math.round(h * 60) + 'm';
@@ -681,6 +689,21 @@
     const max = Math.max(...items.map(valFn), 1);
     return `<div class="bars rank">${items.map((it, i) => `<div class="bar ${i ? '' : 'top'}"><span class="rk">${i + 1}</span><span class="n">${k ? A(k, nameFn(it)) : esc(nameFn(it))}</span><span class="c">${labelFn(it)}</span><span class="t"><i style="--w:${Math.max(3, valFn(it) / max * 100)}%;transition-delay:${(.35 + i * .08).toFixed(2)}s"></i></span></div>`).join('')}</div>`;
   };
+  // ---------- What you actually said ----------
+  // Prompts worth quoting: real sentences, not pasted paths, commands or walls of text
+  const quotable = it => it.t.length >= 12 && it.t.length <= 140 && !/^[@\/<\[{`]/.test(it.t) && !/^\s*(https?:|~\/|\/Users)/.test(it.t);
+  const pickQuotes = (list, n = 2) => {
+    const q = list.filter(quotable); if (q.length <= n) return q;
+    return Array.from({ length: n }, (_, i) => q[Math.round(i * (q.length - 1) / (n - 1))]);
+  };
+  // Little chat bubbles of your own words, plus a button that opens every prompt behind the stat
+  const said = (list, filter, label) => {
+    if (!list.length) return '';
+    const q = pickQuotes(list);
+    return `<div class="said">${q.map(it => `<p class="you blurq">“${esc(it.t.length > 110 ? it.t.slice(0, 108) + '…' : it.t)}”</p>`).join('')}
+      <button class="btn ghost sm ix" data-act="said" data-f="${esc(JSON.stringify(filter))}">${label || `All ${int(list.length)} things you said ›`}</button></div>`;
+  };
+  const itemsWhere = f => (D.searchItems || []).filter(it => (!f.d || it.d === f.d) && (!f.from || it.d >= f.from) && (!f.to || it.d <= f.to) && (!f.s || it.s === f.s) && (!f.p || it.p === f.p));
   const panel = (html, style = '', cls = '') => `<div class="panel ${cls}" style="${style}">${html}</div>`;
   const stat = (v, l) => `<div class="panel stat"><span class="v">${v}</span><span class="l">${l}</span></div>`;
   // Short facts as little sticker chips instead of sentences
@@ -921,12 +944,14 @@
       const n = D.longestStreakDays, show = Math.min(35, n);
       return `<span class="kicker">Your longest coding streak</span>
       <div class="hero">${N(n)}<small> days in a row</small></div>
+      ${D.longestStreak?.start ? facts([`<b>${esc(fmtRange(D.longestStreak.start, D.longestStreak.end))}</b>`, D.longestStreak.end === D.searchItems?.at(-1)?.d ? 'still going' : '']) : ''}
       <div class="flames">${Array.from({ length: show }, (_, i) => `<span class="fl" style="transition-delay:${(.35 + i * .07).toFixed(2)}s">${FLAME}<b>${i + 1}</b></span>`).join('')}</div>`;
     }],
     ['Biggest Single Day', 'memphis-ribbon', () => `
       <span class="kicker">Your biggest single day</span>
       <h2>${fmtDate(D.biggestDay.date)}</h2>
-      <div class="row three">${stat(N(+D.biggestDay.hours.toFixed(1), 1, '', 'h'), 'with agents')}${stat(big(D.biggestDay.tokens), 'tokens')}${stat(N(D.biggestDay.prompts), 'prompts')}</div>`],
+      <div class="row three">${stat(N(+D.biggestDay.hours.toFixed(1), 1, '', 'h'), 'with agents')}${stat(big(D.biggestDay.tokens), 'tokens')}${stat(N(D.biggestDay.prompts), 'prompts')}</div>
+      ${said(itemsWhere({ d: D.biggestDay.date }), { d: D.biggestDay.date })}`],
     ['Longest Session', 'grind-all-nighter', () => `
       <span class="kicker">Your longest single session</span>
       <div class="hero">${N(+D.longestSession.hours.toFixed(1), 1)}<small> hours</small></div>
@@ -956,11 +981,13 @@
     ['Most Tokens on One Project', 'kitchen-burnt-stack', () => `
       <span class="kicker">Project you spent the most tokens on</span>
       <h2>${A('project', D.topProject.project)}</h2>
-      ${panel(bars(D.projects.slice(0, 5), p => p.project, p => p.tokens, p => big(p.tokens), 'project'))}`],
+      ${panel(bars(D.projects.slice(0, 5), p => p.project, p => p.tokens, p => big(p.tokens), 'project'))}
+      ${(D.noProject || []).length ? `<p class="note">Not counted: ${D.noProject.map(p => `${big(p.tokens)} in ${esc(p.project.replace(' (no project)', ''))} chats with no project folder`).join(', ')}</p>` : ''}`],
     ['Most Tokens in One Chat', 'kitchen-egg-rain', () => `
       <span class="kicker">Your biggest single chat</span>
-      <div class="hero">${N(+(D.biggestChat.tokens / 1e9).toFixed(2), 2)}<small>B tokens</small></div>
-      ${facts([`<b>${usd(D.biggestChat.cost)}</b> at API prices`, `<b>${int(D.biggestChat.prompts)}</b> prompts`, A('project', D.biggestChat.project), esc(fmtRange(D.biggestChat.date, D.biggestChat.endDate))])}`],
+      <div class="hero">${heroTokens(D.biggestChat.tokens)}</div>
+      ${facts([`<b>${usd(D.biggestChat.cost)}</b> at API prices`, `<b>${int(D.biggestChat.prompts)}</b> prompts`, A('project', D.biggestChat.project), esc(fmtRange(D.biggestChat.date, D.biggestChat.endDate))])}
+      ${said(itemsWhere({ s: D.biggestChat.id }), { s: D.biggestChat.id }, 'Read the whole chat ›')}`],
     ['API Key Cost', 'loot-coins', () => `
       <span class="kicker">What this would cost without a subscription</span>
       <div class="hero">${N(Math.round(T.apiCostUsd), 0, '$')}</div>
@@ -971,7 +998,8 @@
       <div class="hero">${N(T.subscriptionRoi, 1, '', '×')}</div>
       ${panel(`<div class="towers">
         <div class="tower"><span class="tv">${usd(T.estSubPaidUsd)}</span><span class="tw"><i style="--h:${Math.max(4, T.estSubPaidUsd / T.apiCostUsd * 100)}%;--f:#FFE047"></i></span><span class="tl">You paid</span></div>
-        <div class="tower"><span class="tv">${usd(T.apiCostUsd)}</span><span class="tw"><i style="--h:100%;--f:#FF4D00;transition-delay:.7s"></i></span><span class="tl">You used</span></div></div>`)}`],
+        <div class="tower"><span class="tv">${usd(T.apiCostUsd)}</span><span class="tw"><i style="--h:100%;--f:#FF4D00;transition-delay:.7s"></i></span><span class="tl">You used</span></div></div>`)}
+      ${T.subPaidMonths ? `<p class="note">“You paid” assumes the $20/month plan: ${Object.entries(T.subPaidMonths).map(([h, m]) => `${esc(h)} for ${m} month${m > 1 ? 's' : ''}`).join(', ') || 'no paid apps'}. Free apps count as $0.</p>` : ''}`],
     ['Prompt Cache Savings', 'loot-receipt', () => `
       <span class="kicker">Money saved by your agent’s memory</span>
       <div class="hero">${N(F.cacheSaved, 0, '$')}</div>
@@ -979,7 +1007,8 @@
     ['Files Your Agent Edited Most', 'files-folder-avalanche', () => `
       <span class="kicker pill">Files your agent edited most</span>
       <h2>${A('file', D.topFiles[0]?.file)} <span class="tagc">${int(D.topFiles[0]?.count || 0)} edits</span></h2>
-      ${panel(bars(D.topFiles.slice(0, 6), f => f.file, f => f.count, f => int(f.count), 'file'))}`],
+      ${D.topFiles[0]?.project ? `<p class="sub">in ${A('project', D.topFiles[0].project)}</p>` : ''}
+      ${panel(bars(D.topFiles.slice(0, 6), f => f.project ? `${f.file} · ${f.project}` : f.file, f => f.count, f => int(f.count), 'file'))}`],
     ['Agent Friction & Doom Loops', 'doom-error-popups', () => `
       <span class="kicker">Times your agent got stuck</span>
       <div class="row three">${stat(N(T.failedToolCalls), 'failed tool calls')}${stat(((T.failedToolCalls / Math.max(1, T.toolCalls)) * 100).toFixed(1) + '%', 'failure rate')}${stat(N(D.worstDoomLoop.turns), 'turns in worst loop')}</div>
@@ -1311,13 +1340,19 @@
   chips.onclick = e => { const b = e.target.closest('button'); if (!b) return; hFilter = b.dataset.h === 'All' ? null : b.dataset.h; chips.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); renderSearch(); };
   const renderSearch = () => {
     const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const hits = items.filter(it => (!hFilter || it.h === hFilter) && terms.every(t => it.t.toLowerCase().includes(t) || it.p.toLowerCase().includes(t)));
-    const shown = (terms.length ? hits : hits.slice().reverse()).slice(0, 80);
+    const hits = (scope ? itemsWhere(scope.f) : items).filter(it => (!hFilter || it.h === hFilter) && terms.every(t => it.t.toLowerCase().includes(t) || it.p.toLowerCase().includes(t)));
+    const shown = (terms.length || scope ? hits : hits.slice().reverse()).slice(0, scope ? 400 : 80);
     const re = terms.length ? new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi') : null;
-    hint.textContent = `${hits.length.toLocaleString()} of ${items.length.toLocaleString()} prompts across ${hs.length} harnesses${terms.length ? '' : ' · newest first'} · Esc to close`;
-    results.innerHTML = shown.map(it => `<div class="res"><div class="meta">${esc(it.h)} · ${A('project', it.p)} · ${esc(it.d)}</div><div class="t ${safe ? 'blurq' : ''}">${re ? esc(it.t).replace(re, '<mark>$1</mark>') : esc(it.t)}</div></div>`).join('') || '<p class="hint" style="padding:16px">Nothing. You never said that. Probably.</p>';
+    hint.textContent = scope ? `${hits.length.toLocaleString()} things you said ${scope.label} · oldest first · Esc to close`
+      : `${hits.length.toLocaleString()} of ${items.length.toLocaleString()} prompts across ${hs.length} harnesses${terms.length ? '' : ' · newest first'} · Esc to close`;
+    results.innerHTML = shown.map(it => `<div class="res"><div class="meta">${esc(it.h)} · ${A('project', it.p)} · ${esc(it.d)}${it.ts ? ' · ' + new Date(it.ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</div><div class="t ${safe ? 'blurq' : ''}">${re ? esc(it.t).replace(re, '<mark>$1</mark>') : esc(it.t)}</div></div>`).join('') || '<p class="hint" style="padding:16px">Nothing. You never said that. Probably.</p>';
   };
-  const openSearch = () => { modal.classList.add('open'); q.focus(); renderSearch(); };
+  let scope = null;   // set when a slide's "things you said" button opened the search
+  const openSearch = (f = null) => {
+    scope = f ? { f, label: f.d ? `on ${fmtDate(f.d)}` : f.s ? 'in that chat' : f.from ? `from ${fmtRange(f.from, f.to)}` : '' } : null;
+    q.value = ''; modal.classList.add('open'); q.focus(); renderSearch();
+    results.scrollTop = 0;
+  };
   const closeSearch = () => modal.classList.remove('open');
   q.oninput = renderSearch;
   modal.onclick = e => { if (e.target === modal) closeSearch(); };
@@ -1509,6 +1544,7 @@ Promise.all([document.fonts.load('900 40px Bricolage Grotesque'),document.fonts.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-act]'); if (!b) return;
     const act = b.dataset.act;
+    if (act === 'said') openSearch(JSON.parse(b.dataset.f));
     if (act === 'replay') replayIntro();
     if (act === 'safe') setSafe(!safe);
     if (act === 'blend') { await copy(blendUrl()); toast('Blend URL copied — send it to a friend'); }

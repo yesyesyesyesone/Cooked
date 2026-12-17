@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { Worker } from 'node:worker_threads';
 
 const CACHE_DIR = path.join(os.homedir(), '.cooked');
 // v2: the per-file cache stores per-record data (each API call, prompt, tool call, event timestamp)
 // with dedupe keys instead of per-file totals, so copies of the same messages in several files
 // (resumed/forked sessions, worktree copies, subagent copies) are counted once.
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 5;
 const CACHE_FILE = path.join(CACHE_DIR, `cache-v${CACHE_VERSION}.json`);
 
 // Secret leak patterns (never store the actual matched secret — only count!)
@@ -92,11 +93,49 @@ function forEachLine(file, onLine, skipHead = null) {
   return true;
 }
 
+// Chats that were not opened in any project folder. The engine keeps these out of project awards.
+const CLAUDE_NO_PROJECT = 'Claude app (no project)';
+const AG_NO_PROJECT = 'Antigravity (no project)';
+
+// Folders that hold projects rather than being one (~/developer/<project>, ~/Documents/<project>, ...)
+const PROJECT_CONTAINERS = new Set(['developer', 'Developer', 'dev', 'code', 'Code', 'projects', 'Projects', 'src', 'repos', 'git', 'GitHub', 'github', 'Documents', 'Desktop', 'work', 'Work', 'Sites']);
+const HOME_PATH_RE = /(?:\/Users\/|\/home\/|[A-Za-z]:\\\\?Users\\\\?)[^\/\\\s"']+[\/\\]+([^\s"'<>]+)/g;
+
+// Best guess at the project a chat worked in, from the file paths it mentions
+function projectFromPaths(text, counts) {
+  for (const m of text.matchAll(HOME_PATH_RE)) {
+    const segs = m[1].split(/[\/\\]+/).filter(Boolean);
+    if (!segs.length || segs[0].startsWith('.') || segs[0] === 'Library' || segs[0] === 'Downloads' || segs[0] === 'AppData') continue;
+    const name = PROJECT_CONTAINERS.has(segs[0]) ? segs[1] : segs[0];
+    if (!name || name.startsWith('.') || /\.[a-z0-9]{1,5}$/i.test(name)) continue;   // skip loose files like ~/Desktop/notes.md
+    counts.set(name, (counts.get(name) || 0) + 1);
+  }
+}
+
+// "app/index.html" instead of a bare "index.html": the path inside the project, so two
+// index.html files in different folders stay two files. Falls back to the last two folders.
+function projectFile(fp, cwd) {
+  const f = String(fp).replace(/\\/g, '/');
+  if (!f.includes('/')) return f;
+  const root = cwd ? String(cwd).replace(/\\/g, '/').replace(/\/+$/, '') + '/' : '';
+  let rel = root && f.startsWith(root) ? f.slice(root.length) : null;
+  if (rel) {
+    const wt = rel.match(/^\.claude\/worktrees\/[^/]+\/(.+)$/);   // edits made in a worktree of this repo
+    if (wt) rel = wt[1];
+  }
+  if (!rel) {
+    const wt = f.match(/\/\.claude\/worktrees\/[^/]+\/(.+)$/);
+    const parts = (wt ? wt[1] : f).split('/').filter(Boolean);
+    rel = parts.slice(wt ? 0 : -3).join('/');
+  }
+  return rel.split('/').slice(-4).join('/');   // deep paths keep their last 4 parts
+}
+
 function cleanProjectName(cwd) {
   if (!cwd) return 'unknown';
   let normalized = String(cwd).replace(/\\/g, '/').replace(/\/+$/, '');
   if (normalized.includes('Application Support/Claude/scratch-workspaces') || normalized.includes('Application-Support-Claude-scratch-workspaces')) {
-    return 'claude-scratch';
+    return CLAUDE_NO_PROJECT;
   }
   // A git worktree (<repo>/.claude/worktrees/<name>) belongs to its repo
   const wt = normalized.indexOf('/.claude/worktrees/');
@@ -107,7 +146,7 @@ function cleanProjectName(cwd) {
 
 function decodeClaudeDir(dirName) {
   if (!dirName) return 'unknown';
-  if (dirName.includes('Application-Support-Claude-scratch-workspaces')) return 'claude-scratch';
+  if (dirName.includes('Application-Support-Claude-scratch-workspaces')) return CLAUDE_NO_PROJECT;
   const parts = dirName.replace(/--claude-worktrees-.*$/, '').split('-').filter(Boolean);
   return parts[parts.length - 1] || dirName;
 }
@@ -386,7 +425,7 @@ function parseClaudeFile(file, projectsRoot) {
               if (/edit|write|patch|notebook/i.test(name)) {
                 info.write = true;
                 const fp = input.file_path || input.path;
-                if (fp) info.file = path.basename(String(fp));
+                if (fp) info.file = String(fp);
               }
               if (/bash|command|shell/i.test(name) && input.command) info.cmd = firstLineOf(input.command);
               if (/web|fetch|search|browser/i.test(name)) info.domains = nonEmpty(extractDomains(JSON.stringify(input), {}));
@@ -491,7 +530,7 @@ function parseCodexFile(file) {
         if (/patch|edit|write/i.test(name)) {
           info.write = true;
           const fp = args.path || args.file_path;
-          if (fp) info.file = path.basename(String(fp));
+          if (fp) info.file = String(fp);
         }
         if (/web|search|fetch/i.test(name)) info.domains = nonEmpty(extractDomains(JSON.stringify(args), {}));
         if (/agent|spawn/i.test(name)) info.agent = true;
@@ -581,7 +620,7 @@ function parseOpenCodeDb(dbPath) {
               if (/edit|write|patch/i.test(name)) {
                 info.write = true;
                 const fp = input.filePath || input.path;
-                if (fp) info.file = path.basename(String(fp));
+                if (fp) info.file = String(fp);
               }
               if (/bash|command|shell/i.test(name) && input.command) info.cmd = firstLineOf(input.command);
               if (/web|fetch|search/i.test(name)) info.domains = nonEmpty(extractDomains(JSON.stringify(input), {}));
@@ -635,6 +674,7 @@ function parseAntigravityFile(file, root) {
   let lastModel = 'gemini-antigravity';
   let lineIdx = 0;
   const estimate = []; // [ts, isUser, chars] for logs without token counts
+  const pathHits = new Map(); // project name -> mentions, for chats with no cwd
 
   const ok = forEachLine(file, (line) => {
     let obj;
@@ -647,6 +687,7 @@ function parseAntigravityFile(file, root) {
     const ts = parseTs(obj.created_at || obj.timestamp || obj.createdAt || obj.time);
     p.event(ts);
     if (obj.cwd && !p.cwd) p.cwd = obj.cwd;
+    if (!p.cwd) projectFromPaths(line, pathHits);
     // A conversation that opens with a SYSTEM_MESSAGE was spawned by another agent (subagent)
     if (first && obj.source === 'SYSTEM' && obj.type === 'SYSTEM_MESSAGE') p.side = true;
 
@@ -696,7 +737,7 @@ function parseAntigravityFile(file, root) {
       if (/edit|write/i.test(toolName)) {
         info.write = true;
         const fp = agArg(args.Path || args.path);
-        if (fp) info.file = path.basename(String(fp));
+        if (fp) info.file = String(fp);
       }
       const cmd = agArg(args.CommandLine || args.command);
       if (/run_command|bash/i.test(toolName) && cmd) info.cmd = firstLineOf(cmd);
@@ -716,7 +757,11 @@ function parseAntigravityFile(file, root) {
       p.usage(null, ts, lastModel, isUser ? approx : 0, isUser ? 0 : approx, 0, 0, 0);
     }
   }
-  p.project = p.cwd ? cleanProjectName(p.cwd) : 'antigravity';
+  if (p.cwd) p.project = cleanProjectName(p.cwd);
+  else {
+    const [best, hits] = [...pathHits].sort((a, b) => b[1] - a[1])[0] || [];
+    p.project = best && hits >= 2 ? best : AG_NO_PROJECT;
+  }
   return hasContent(p) ? [p.finish()] : [];
 }
 
@@ -904,7 +949,7 @@ function assembleSessions(parts) {
     for (const t of s.tl) {
       if (t.w) {
         codeWrites[t.m] = (codeWrites[t.m] || 0) + 1;
-        if (t.f) editedFiles[t.f] = (editedFiles[t.f] || 0) + 1;
+        if (t.f) { const f = projectFile(t.f, s.cwd); editedFiles[f] = (editedFiles[f] || 0) + 1; }
       }
       if (t.c) commands[t.c] = (commands[t.c] || 0) + 1;
       if (t.d) for (const [h, c] of Object.entries(t.d)) sites[h] = (sites[h] || 0) + c;
@@ -976,99 +1021,142 @@ function saveCache(cache) {
   }
 }
 
-export function scanAllHarnesses({ harnessFilter = null, useCache = true } = {}) {
-  const t0 = performance.now();
-  const home = os.homedir();
-  const cache = useCache ? loadCache() : { v: CACHE_VERSION, files: {} };
-  const nextFiles = {};
-  const parts = [];
-  let cacheHits = 0;
-  let parsedFresh = 0;
-
-  function withFileCache(filePath, parserFn) {
-    const st = safeStat(filePath);
-    if (!st) return;
-    const sig = `${st.size}:${Math.floor(st.mtimeMs)}`;
-    const cached = cache.files[filePath];
-    if (cached && cached.sig === sig && Array.isArray(cached.parts)) {
-      cacheHits++;
-      nextFiles[filePath] = cached;
-      parts.push(...cached.parts);
-      return;
-    }
-    parsedFresh++;
-    const res = parserFn(filePath) || [];
-    nextFiles[filePath] = { sig, parts: res };
-    parts.push(...res);
+// One parser per kind of log file. Workers call this too, so it only takes plain values.
+export function runParser(kind, file, root) {
+  switch (kind) {
+    case 'claude': return parseClaudeFile(file, root);
+    case 'codex': return parseCodexFile(file);
+    case 'opencode': return parseOpenCodeDb(file);
+    case 'antigravity': return parseAntigravityFile(file, root);
+    case 'gemini': return parseGeminiFile(file);
+    case 'cursor': return parseCursorDb(file);
+    default: return [];
   }
+}
 
+// Every log file on this computer that Cooked can read, in a fixed order
+function listJobs(home, harnessFilter) {
+  const jobs = [];
   const wants = (name) => !harnessFilter || harnessFilter.toLowerCase() === name.toLowerCase();
+  const add = (kind, files, root) => { for (const file of files) jobs.push({ kind, file, root }); };
 
   // 1. Claude Code (main transcripts, <session>/subagents/*.jsonl and subagents/workflows/*/*.jsonl)
   if (wants('claude') || wants('claude-code')) {
     const root = path.join(home, '.claude', 'projects');
-    const files = walkFiles(root, (_f, n) => n.endsWith('.jsonl'), 5);
-    for (const f of files) withFileCache(f, (p) => parseClaudeFile(p, root));
-    // Older sessions whose transcripts were cleaned up: prompts only, from the prompt history
-    const hist = path.join(home, '.claude', 'history.jsonl');
-    if (safeStat(hist)) parts.push(...parseClaudeHistory(hist, new Set(parts.map((x) => x.id))));
+    add('claude', walkFiles(root, (_f, n) => n.endsWith('.jsonl'), 5), root);
   }
-
   // 2. Codex
   if (wants('codex')) {
-    const roots = [path.join(home, '.codex', 'sessions'), path.join(home, '.codex', 'archived_sessions')];
-    for (const r of roots) {
-      const files = walkFiles(r, (_f, n) => n.endsWith('.jsonl'), 5);
-      for (const f of files) withFileCache(f, parseCodexFile);
-    }
+    for (const r of [path.join(home, '.codex', 'sessions'), path.join(home, '.codex', 'archived_sessions')]) add('codex', walkFiles(r, (_f, n) => n.endsWith('.jsonl'), 5));
   }
-
   // 3. OpenCode
   if (wants('opencode')) {
     const dbPath = path.join(home, '.local', 'share', 'opencode', 'opencode.db');
-    if (safeStat(dbPath)) withFileCache(dbPath, parseOpenCodeDb);
+    if (safeStat(dbPath)) add('opencode', [dbPath]);
   }
-
-  // 4. Antigravity
+  // 4. Antigravity: brain/<id>/.system_generated/logs/transcript.jsonl. Checked directly instead of
+  // walking every scratch folder; chunks/ and transcript_full.jsonl repeat the same steps.
   if (wants('antigravity')) {
     const agRoot = path.join(home, '.gemini', 'antigravity', 'brain');
-    // Transcripts live at brain/<id>/.system_generated/logs/transcript.jsonl: check that path
-    // directly instead of walking every scratch folder (thousands of dirs). The chunks/ copies
-    // and transcript_full.jsonl repeat the same steps, so only transcript.jsonl is read.
     let ids = [];
     try {
       ids = fs.readdirSync(agRoot);
     } catch {}
-    const files = ids
-      .map((id) => path.join(agRoot, id, '.system_generated', 'logs', 'transcript.jsonl'))
-      .filter((f) => fs.existsSync(f));
-    for (const f of files) withFileCache(f, (p) => parseAntigravityFile(p, agRoot));
+    add('antigravity', ids.map((id) => path.join(agRoot, id, '.system_generated', 'logs', 'transcript.jsonl')).filter((f) => fs.existsSync(f)), agRoot);
   }
-
   // 5. Gemini CLI
   if (wants('gemini') || wants('gemini-cli')) {
-    const files = walkFiles(path.join(home, '.gemini', 'tmp'), (full, n) => n.endsWith('.json') && full.includes('chats'), 4);
-    for (const f of files) withFileCache(f, parseGeminiFile);
+    add('gemini', walkFiles(path.join(home, '.gemini', 'tmp'), (full, n) => n.endsWith('.json') && full.includes('chats'), 4));
   }
-
   // 6. Cursor
   if (wants('cursor')) {
-    const cursorRoots = [
+    for (const r of [
       path.join(home, 'Library', 'Application Support', 'Cursor', 'User', 'workspaceStorage'),
       path.join(home, '.config', 'Cursor', 'User', 'workspaceStorage'),
-    ];
-    for (const r of cursorRoots) {
-      const files = walkFiles(r, (_f, n) => n === 'state.vscdb', 2);
-      for (const f of files) withFileCache(f, parseCursorDb);
-    }
+    ]) add('cursor', walkFiles(r, (_f, n) => n === 'state.vscdb', 2));
+  }
+  return { jobs, wantsClaude: wants('claude') || wants('claude-code') };
+}
+
+// Reads every file in full, on several CPU cores at once: a first scan of gigabytes of logs takes
+// a few seconds instead of half a minute, and nothing is sampled or skipped. Later scans only
+// re-read files that changed (the cache is keyed by size and modified time).
+export async function scanAllHarnesses({ harnessFilter = null, useCache = true, threads = null } = {}) {
+  const t0 = performance.now();
+  const home = os.homedir();
+  const cache = useCache ? loadCache() : { v: CACHE_VERSION, files: {} };
+  const { jobs, wantsClaude } = listJobs(home, harnessFilter);
+
+  const results = new Array(jobs.length);
+  const nextFiles = {};
+  const todo = [];
+  let cacheHits = 0;
+  jobs.forEach((job, i) => {
+    const st = safeStat(job.file);
+    if (!st) return (results[i] = []);
+    job.sig = `${st.size}:${Math.floor(st.mtimeMs)}`;
+    job.size = st.size;
+    const cached = cache.files[job.file];
+    if (cached && cached.sig === job.sig && Array.isArray(cached.parts)) {
+      cacheHits++;
+      nextFiles[job.file] = cached;
+      results[i] = cached.parts;
+    } else todo.push(i);
+  });
+
+  const done = (i, res) => {
+    results[i] = res || [];
+    nextFiles[jobs[i].file] = { sig: jobs[i].sig, parts: results[i] };
+  };
+  const totalBytes = todo.reduce((a, i) => a + jobs[i].size, 0);
+  const cores = Math.max(1, (os.availableParallelism?.() || os.cpus().length || 1) - 1);
+  const nThreads = threads ?? Math.min(8, cores, Math.ceil(todo.length / 4));
+  if (nThreads > 1 && totalBytes > 64 * 1024 * 1024) await parseInWorkers(jobs, todo, nThreads, done);
+  else for (const i of todo) done(i, runParser(jobs[i].kind, jobs[i].file, jobs[i].root));
+
+  const parts = results.flat();
+  // Older Claude Code sessions whose transcripts were cleaned up: prompts only, from the prompt history
+  if (wantsClaude) {
+    const hist = path.join(home, '.claude', 'history.jsonl');
+    if (safeStat(hist)) parts.push(...parseClaudeHistory(hist, new Set(parts.map((x) => x.id))));
   }
 
   // Only rewrite the cache when something changed (fresh parse or a file disappeared)
   const dropped = Object.keys(cache.files).some((k) => !(k in nextFiles));
-  if (useCache && (parsedFresh > 0 || dropped)) saveCache({ v: CACHE_VERSION, files: nextFiles });
+  if (useCache && (todo.length > 0 || dropped)) saveCache({ v: CACHE_VERSION, files: nextFiles });
 
   const { sessions, dupes } = assembleSessions(parts);
   const scanMs = Math.round(performance.now() - t0);
+  return { sessions, scanMs, cacheHits, parsedFresh: todo.length, dupes, threads: nThreads > 1 && totalBytes > 64 * 1024 * 1024 ? nThreads : 1 };
+}
 
-  return { sessions, scanMs, cacheHits, parsedFresh, dupes };
+// Biggest files first, each worker takes the next file when it finishes one
+function parseInWorkers(jobs, todo, n, done) {
+  const queue = todo.slice().sort((a, b) => jobs[b].size - jobs[a].size);
+  return new Promise((resolve) => {
+    let live = n;
+    const url = new URL('./worker.js', import.meta.url);
+    for (let w = 0; w < n; w++) {
+      const worker = new Worker(url);
+      let current = -1;
+      const next = () => {
+        current = queue.shift() ?? -1;
+        if (current < 0) {
+          worker.terminate();
+          if (--live === 0) resolve();
+          return;
+        }
+        const j = jobs[current];
+        worker.postMessage({ i: current, kind: j.kind, file: j.file, root: j.root });
+      };
+      worker.on('message', ({ i, res }) => { done(i, res); next(); });
+      // A worker that fails still parses its file here, so a crash never drops data
+      worker.on('error', () => {
+        if (current >= 0) { const j = jobs[current]; done(current, runParser(j.kind, j.file, j.root)); }
+        while (queue.length) { const i = queue.shift(); const j = jobs[i]; done(i, runParser(j.kind, j.file, j.root)); }
+        if (--live === 0) resolve();
+      });
+      next();
+    }
+  });
 }

@@ -69,7 +69,7 @@ const portIdx = args.indexOf('--port');
 let port = portIdx >= 0 ? Number(args[portIdx + 1]) || 4387 : 4387;
 const portFixed = portIdx >= 0;
 
-const scanResult = scanAllHarnesses({ harnessFilter, useCache: !noCache });
+const scanResult = await scanAllHarnesses({ harnessFilter, useCache: !noCache });
 const wrapped = buildWrappedData(scanResult);
 
 // Write app/data.json so even static dev servers (like .claude/serve.py on :4387) serve live data!
