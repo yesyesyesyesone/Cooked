@@ -37,7 +37,8 @@ windows-check:
   script:
     - $env:COOKED_HOME = "$env:CI_PROJECT_DIR\cooked-home"
     - $line = 'set "PATH=%SystemRoot%\system32;%SystemRoot%;%SystemRoot%\System32\WindowsPowerShell\v1.0" && powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://cooked-7752ee.gitlab.io/run.ps1 | iex" > run.log 2>&1'
-    - $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', $line -PassThru -WindowStyle Hidden
+    # -NoNewWindow: the runner has no desktop, so it refuses to open a hidden window ("Access is denied")
+    - $p = Start-Process -FilePath cmd.exe -ArgumentList '/c', $line -PassThru -NoNewWindow
     - |
       $ok = $false
       for ($i = 0; $i -lt 90; $i++) {
