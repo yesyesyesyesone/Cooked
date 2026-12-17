@@ -23,7 +23,7 @@ const MIME = {
 
 function installAllAgentSkills() {
   const skillSrc = path.join(ROOT, 'skills', 'cooked', 'SKILL.md');
-  const content = fs.readFileSync(skillSrc, 'utf8').replaceAll('{{COOKED_ROOT}}', ROOT);
+  const content = fs.readFileSync(skillSrc, 'utf8').replaceAll('{{COOKED_ROOT}}', ROOT).replaceAll('{{NODE}}', process.execPath);
   const home = os.homedir();
   const targets = [
     { name: 'Claude Code', dest: path.join(home, '.claude', 'skills', 'cooked', 'SKILL.md') },
@@ -43,7 +43,7 @@ function installAllAgentSkills() {
       console.log(`  - ${t.name} skipped (${err.code || err.message})`);
     }
   }
-  console.log('\nDone! Type /cooked inside any agent or run `npx cooked-wrapped` in terminal.\n');
+  console.log('\nDone! Type /cooked inside any agent or run the Cooked command in your terminal again.\n');
 }
 
 function openBrowser(url) {
@@ -66,7 +66,8 @@ const noCache = args.includes('--no-cache');
 const agentIdx = args.indexOf('--agent');
 const harnessFilter = agentIdx >= 0 ? args[agentIdx + 1] : null;
 const portIdx = args.indexOf('--port');
-const port = portIdx >= 0 ? Number(args[portIdx + 1]) || 4387 : 4387;
+let port = portIdx >= 0 ? Number(args[portIdx + 1]) || 4387 : 4387;
+const portFixed = portIdx >= 0;
 
 const scanResult = scanAllHarnesses({ harnessFilter, useCache: !noCache });
 const wrapped = buildWrappedData(scanResult);
@@ -101,6 +102,13 @@ const server = http.createServer((req, res) => {
   const ext = path.extname(fullPath);
   res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-store' });
   fs.createReadStream(fullPath).pipe(res);
+});
+
+// If the port is taken (another Cooked, a dev server), try the next few instead of crashing
+server.on('error', err => {
+  if (err.code === 'EADDRINUSE' && !portFixed && port < 4387 + 20) { port += 1; server.listen(port, '127.0.0.1'); return; }
+  console.error(`Could not start Cooked on port ${port}: ${err.message}`);
+  process.exit(1);
 });
 
 server.listen(port, '127.0.0.1', () => {

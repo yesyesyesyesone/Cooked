@@ -127,7 +127,6 @@ h1 em {
 }
 .lede { max-width: 34ch; margin: 26px 0 34px; font-size: clamp(18px, 1.6vw, 21px); font-weight: 600; line-height: 1.45; }
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
-.needs { margin-top: 14px; font-size: 15px; font-weight: 700; }
 .facts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; list-style: none; }
 .facts li {
   padding: 7px 14px; background: rgba(250, 245, 232, .9);
@@ -307,4 +306,21 @@ h3 { font-size: 26px; line-height: 1.1; font-weight: 800; letter-spacing: -.03em
 @media (max-width: 920px) {
   .slides { grid-template-columns: repeat(4, 72%); overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px 24px 24px; margin: 0 -24px; gap: 20px; }
   .slides li { scroll-snap-align: center; margin-top: 0 !important; }
+}
+
+/* get-the-command: OS switch + long one-liner */
+.get { display: grid; gap: 10px; max-width: 100%; }
+.os-tabs { display: inline-flex; gap: 6px; }
+.os-tabs button {
+  padding: 6px 14px; border: 2.5px solid var(--ink); border-radius: 99px;
+  background: rgba(250, 245, 232, .7); font-weight: 800; font-size: 14px;
+}
+.os-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--cream); }
+.cmd { max-width: 100%; text-align: left; }
+.cmd-text { font-size: 16px; overflow-wrap: anywhere; }
+.cmd.big .cmd-text { font-size: 20px; }
+.needs { display: inline-block; margin-top: 14px; padding: 6px 12px; background: rgba(250, 245, 232, .88); border-radius: 10px; color: var(--ink); font-size: 15px; font-weight: 700; }
+@media (max-width: 920px) {
+  .cmd-text, .cmd.big .cmd-text { font-size: 14px; }
+  .cmd.big { padding: 14px 14px 14px 18px; }
 }

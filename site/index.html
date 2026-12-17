@@ -52,13 +52,19 @@
         <p class="lede">Wrapped for your AI coding agents. Cooked reads the chat logs Claude Code, Codex, Cursor and friends already keep on your machine, then serves your whole year as a swipeable deck.</p>
 
         <div class="cta-row">
-          <button class="cmd" type="button" data-copy="npx cooked-wrapped" aria-label="Copy command: npx cooked-wrapped">
-            <span class="prompt">$</span> npx cooked-wrapped
-            <span class="copy-tag">copy</span>
-          </button>
+          <div class="get">
+            <div class="os-tabs" role="group" aria-label="Your computer">
+              <button type="button" data-os="unix" aria-pressed="true">Mac / Linux</button>
+              <button type="button" data-os="win" aria-pressed="false">Windows</button>
+            </div>
+            <button class="cmd" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy command">
+              <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
+              <span class="copy-tag">copy</span>
+            </button>
+          </div>
           <a class="btn btn-cream" href="#menu">See the menu</a>
         </div>
-        <p class="needs">Needs Node 22.5 or newer · opens in your browser on localhost</p>
+        <p class="needs">Nothing to install first · opens in your browser on localhost</p>
 
         <ul class="facts">
           <li><b>~2s</b> to scan a whole year</li>
@@ -120,7 +126,7 @@
         <ol class="method">
           <li>
             <h4>Prep</h4>
-            <p>Run <code>npx cooked-wrapped</code> in your terminal for every agent at once. Want it per agent? Run <code>npx cooked-wrapped install</code> once, then type <code>/cooked</code> inside any of them.</p>
+            <p>Paste one line into your terminal. No Node? It fetches its own copy the first time. Want <code>/cooked</code> inside your agents too? End the line with <code>sh -s -- install</code> instead of <code>sh</code>.</p>
           </li>
           <li>
             <h4>Cook</h4>
@@ -225,11 +231,11 @@
     <div class="heat heat-low" aria-hidden="true"></div>
     <div class="final-inner">
       <h2>Preheat your terminal.</h2>
-      <button class="cmd big" type="button" data-copy="npx cooked-wrapped" aria-label="Copy command: npx cooked-wrapped">
-        <span class="prompt">$</span> npx cooked-wrapped
+      <button class="cmd big" type="button" data-copy="curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh" aria-label="Copy command">
+        <span class="prompt">$</span> <span class="cmd-text">curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh</span>
         <span class="copy-tag">copy</span>
       </button>
-      <p>Needs Node 22.5 or newer.</p>
+      <p class="needs">Nothing to install first. Paste it, and your slides open in a few seconds.</p>
     </div>
   </section>
 </main>
@@ -240,6 +246,19 @@
 </footer>
 
 <script>
+  // Mac/Linux vs Windows command; guess from the visitor's computer, let them switch
+  const CMDS = { unix: { text: 'curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh', prompt: '$' }, win: { text: 'irm https://cooked-7752ee.gitlab.io/run.ps1 | iex', prompt: '>' } };
+  const setOS = os => {
+    document.querySelectorAll('.os-tabs button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.os === os)));
+    document.querySelectorAll('.cmd').forEach(btn => {
+      btn.dataset.copy = CMDS[os].text;
+      btn.querySelector('.cmd-text').textContent = CMDS[os].text;
+      btn.querySelector('.prompt').textContent = CMDS[os].prompt;
+    });
+  };
+  document.querySelectorAll('.os-tabs button').forEach(b => b.addEventListener('click', () => setOS(b.dataset.os)));
+  if (/Win/i.test(navigator.userAgentData?.platform || navigator.platform || '')) setOS('win');
+
   document.querySelectorAll('[data-copy]').forEach(btn => {
     btn.addEventListener('click', async () => {
       const tag = btn.querySelector('.copy-tag');

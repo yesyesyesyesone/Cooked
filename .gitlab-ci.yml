@@ -1,10 +1,13 @@
-# Publishes the marketing site (site/) to GitLab Pages on every push to main.
+# Publishes the marketing site (site/), the one-line runners (run.sh, run.ps1)
+# and the app download they fetch (cooked.tar.gz, cooked.zip) to GitLab Pages.
 pages:
   image: alpine:latest
   stage: deploy
   script:
+    - apk add --no-cache zip
     - mkdir -p public
     - cp -r site/. public/
+    - sh scripts/bundle.sh public
   artifacts:
     paths:
       - public

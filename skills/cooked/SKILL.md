@@ -8,7 +8,7 @@ description: Run Cooked — a 100% local, ~2-second Spotify Wrapped for your AI 
 Run the fast local Cooked scanner and open the interactive Wrapped UI in the user's browser:
 
 ```bash
-node {{COOKED_ROOT}}/bin/cooked.js
+"{{NODE}}" "{{COOKED_ROOT}}/bin/cooked.js"
 ```
 
 - To scope to a single agent only, pass `--agent claude`, `--agent codex`, `--agent antigravity`, `--agent gemini`, `--agent opencode`, or `--agent cursor`.

@@ -7,3 +7,7 @@ app/data.json
 # local dev tooling
 .claude/
 .impeccable/
+
+# built by scripts/bundle.sh for local testing
+site/cooked.tar.gz
+site/cooked.zip

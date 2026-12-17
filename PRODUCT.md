@@ -22,7 +22,7 @@ Fully local: no login, no accounts, no upload. It reads the user's real prompts,
 
 ## Operating Context
 
-Launched from a terminal (`npx cooked-wrapped`) or a `/cooked` slash command inside one agent. Viewed on a laptop browser, often then on a phone. Slides get screenshotted and posted.
+Launched from a terminal (one pasted line: `curl … | sh`, or `irm … | iex` on Windows; it fetches Node if missing) or a `/cooked` slash command inside one agent. Viewed on a laptop browser, often then on a phone. Slides get screenshotted and posted.
 
 ## Capabilities and Constraints
 
