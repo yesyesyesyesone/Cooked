@@ -47,7 +47,7 @@ download_node() {
   case "$(uname -s)" in
     Darwin) os=darwin ;;
     Linux)  os=linux ;;
-    *) fail "this command is for Mac and Linux. On Windows use: irm $COOKED_BASE/run.ps1 | iex" ;;
+    *) fail "this command is for Mac and Linux. On Windows use: powershell -ExecutionPolicy Bypass -c \"irm $COOKED_BASE/run.ps1 | iex\"" ;;
   esac
   case "$(uname -m)" in
     arm64|aarch64) arch=arm64 ;;

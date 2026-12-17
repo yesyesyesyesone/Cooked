@@ -19,8 +19,8 @@ Cooked scans the local chat logs your coding agents already save on your compute
 # Mac / Linux
 curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh
 
-# Windows (PowerShell)
-irm https://cooked-7752ee.gitlab.io/run.ps1 | iex
+# Windows (Command Prompt or PowerShell)
+powershell -ExecutionPolicy Bypass -c "irm https://cooked-7752ee.gitlab.io/run.ps1 | iex"
 ```
 
 ### Run Individually Inside Any Agent
