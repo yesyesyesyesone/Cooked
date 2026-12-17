@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0e0b0c; font-family: Poppins, system-ui, sans-serif; -webkit-font-smoothing: antialiased; cursor: pointer; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #goo { position: fixed; inset: 0; display: none; }
+  #goo canvas { position: absolute; }
+  .end { position: fixed; inset: 0; display: grid; place-content: center; text-align: center; gap: 10px; pointer-events: none; opacity: 0; transition: opacity .5s; }
+  .end.on { opacity: 1; }
+  .end h1 { font-size: clamp(64px, 14vw, 180px); font-weight: 900; letter-spacing: -.05em; line-height: .9; transform: scale(.8); transition: transform .7s cubic-bezier(.2, 1.6, .4, 1); }
+  .end.on h1 { transform: none; }
+  .end p { font-size: clamp(16px, 2vw, 22px); font-weight: 700; opacity: .85; }
+  .skip { position: fixed; right: 18px; bottom: 16px; font-size: 13px; font-weight: 700; color: #fff; opacity: .5; }
+  /* Variant switcher (only shown in preview mode) */
+  .pick { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(255,255,255,.92); box-shadow: 0 6px 20px rgba(0,0,0,.25); cursor: default; }
+  .pick button { white-space: nowrap; border: 0; background: transparent; border-radius: 999px; padding: 5px 9px; font: 700 12px Poppins, sans-serif; color: #1e1416; cursor: pointer; }
+  .pick button[aria-pressed=true] { background: #1e1416; color: #fff; }
+  .pick button:hover:not([aria-pressed=true]) { background: rgba(0,0,0,.08); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><filter id="gooF"><feGaussianBlur in="SourceGraphic" stdDeviation="12" result="b"/><feColorMatrix in="b" mode="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 22 -10"/></filter></svg>
+<div id="goo"><canvas id="gooCanvas"></canvas></div>
+<canvas id="c"></canvas>
+<div class="end" id="end"><h1>Cooked</h1><p>Let’s see how cooked you are.</p></div>
+<div class="skip" id="skip">Click to skip</div>
+<nav class="pick" id="pick" hidden></nav>
+
+<script>
+// ---------- Setup ----------
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.has('preview');
+let V = Math.min(5, Math.max(1, +qs.get('v') || 1));
+const NEXT = 'index.html';
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const gooWrap = document.getElementById('goo'), gcv = document.getElementById('gooCanvas'), gctx = gcv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+const resize = () => {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  for (const c of [cv, gcv]) { c.width = W * DPR; c.height = H * DPR; }
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0); gctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+};
+addEventListener('resize', resize); resize();
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const easeOut = t => 1 - Math.pow(1 - t, 3);
+const TAU = Math.PI * 2;
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+// ---------- The five agents (simple drawn marks, brand-ish colours) ----------
+const AGENTS = [
+  { name: 'Claude',   color: '#E07A52', badge: '#D97757', glyph: '#FFF6EC', draw: (g, s, c) => { // starburst
+      g.strokeStyle = c; g.lineCap = 'round';
+      for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, l = i % 2 ? .52 : .7; g.lineWidth = s * .09; g.beginPath(); g.moveTo(Math.cos(a) * s * .12, Math.sin(a) * s * .12); g.lineTo(Math.cos(a) * s * l, Math.sin(a) * s * l); g.stroke(); } } },
+  { name: 'Codex',    color: '#10A37F', badge: '#111111', glyph: '#FFFFFF', draw: (g, s, c) => { // rosette knot
+      g.strokeStyle = c; g.lineWidth = s * .08;
+      for (let i = 0; i < 3; i++) { g.save(); g.rotate(i * Math.PI / 3); g.beginPath(); g.ellipse(0, 0, s * .62, s * .26, 0, 0, TAU); g.stroke(); g.restore(); } } },
+  { name: 'Gemini',   color: '#8E7CF0', badge: '#FFFFFF', glyph: null, draw: (g, s) => { // 4-point sparkle
+      const gr = g.createLinearGradient(-s * .6, s * .6, s * .6, -s * .6); gr.addColorStop(0, '#4285F4'); gr.addColorStop(.55, '#9B72CB'); gr.addColorStop(1, '#D96570');
+      g.fillStyle = gr; g.beginPath(); const r = s * .74;
+      g.moveTo(0, -r); g.quadraticCurveTo(0, 0, r, 0); g.quadraticCurveTo(0, 0, 0, r); g.quadraticCurveTo(0, 0, -r, 0); g.quadraticCurveTo(0, 0, 0, -r); g.fill(); } },
+  { name: 'DeepSeek', color: '#4D6BFE', badge: '#4D6BFE', glyph: '#FFFFFF', draw: (g, s, c) => { // whale
+      g.fillStyle = c; g.beginPath(); const p = (x, y) => [x * s, y * s];
+      g.moveTo(...p(-.62, .08)); g.quadraticCurveTo(...p(-.5, -.42), ...p(.06, -.38)); g.quadraticCurveTo(...p(.56, -.32), ...p(.62, .04));
+      g.quadraticCurveTo(...p(.6, .4), ...p(.04, .4)); g.quadraticCurveTo(...p(-.36, .42), ...p(-.5, .24)); g.lineTo(...p(-.8, .44)); g.lineTo(...p(-.72, .1)); g.lineTo(...p(-.84, -.22)); g.closePath(); g.fill();
+      g.fillStyle = '#4D6BFE'; g.beginPath(); g.arc(.34 * s, -.06 * s, .06 * s, 0, TAU); g.fill(); } },
+  { name: 'Grok',     color: '#F2F2F2', badge: '#000000', glyph: '#FFFFFF', draw: (g, s, c) => { // ring + slash
+      g.strokeStyle = c; g.lineWidth = s * .1; g.lineCap = 'round';
+      g.beginPath(); g.arc(0, 0, s * .46, .9, TAU - .6); g.stroke();
+      g.beginPath(); g.moveTo(-s * .55, s * .62); g.lineTo(s * .62, -s * .6); g.stroke(); } },
+];
+// Icon sprites: a round badge with the mark inside (outline style for the sticker variant)
+const sprite = (a, size, outline) => {
+  const c = document.createElement('canvas'), d = 2; c.width = c.height = size * d;
+  const g = c.getContext('2d'); g.scale(d, d); g.translate(size / 2, size / 2);
+  const r = size / 2 - (outline ? 4 : 2);
+  g.fillStyle = a.badge; g.beginPath(); g.arc(0, 0, r, 0, TAU); g.fill();
+  if (outline) { g.lineWidth = 4; g.strokeStyle = '#1e1416'; g.stroke(); }
+  else { g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,.35)'; g.stroke(); }
+  a.draw(g, r * .78, a.glyph);
+  return c;
+};
+
+// ---------- Five looks ----------
+const VARIANTS = [
+  { name: 'Neon Spiral',   bg: '#0b0810', ink: '#fff', trail: 'glow',   burst: 'glow' },
+  { name: 'Ribbon Vortex', bg: '#2a0f6e', ink: '#fff', trail: 'ribbon', burst: 'rings' },
+  { name: 'Galaxy',        bg: '#05040a', ink: '#fff', trail: 'stars',  burst: 'nova' },
+  { name: 'Sticker Pop',   bg: '#b2fef5', ink: '#d4148e', trail: 'dash', burst: 'confetti' },
+  { name: 'Liquid Merge',  bg: '#fffaf2', ink: '#1e1416', trail: 'goo',  burst: 'splat' },
+];
+const POP = ['#d4148e', '#d5f772', '#4e00f9', '#1e1416', '#ff7a00'];
+
+// Timeline (seconds)
+const T_IN = .8, T_MERGE = 4.6, T_BOOM = 6.4, T_END = 8.0;
+
+let st;
+function start(v) {
+  V = v; seed = 7 + v; const cfg = VARIANTS[V - 1];
+  document.body.style.background = cfg.bg;
+  document.getElementById('skip').style.color = cfg.ink;
+  const end = document.getElementById('end'); end.classList.remove('on'); end.style.color = cfg.ink;
+  gooWrap.style.display = cfg.trail === 'goo' ? 'block' : 'none';
+  gooWrap.style.filter = 'url(#gooF)';
+  const S = Math.max(44, Math.min(W, H) * .085);
+  st = {
+    cfg, t0: performance.now(), last: performance.now(), ang: 0, S,
+    icons: AGENTS.map((a, i) => ({ a, img: sprite(a, S, cfg.trail === 'dash'), hist: [], off: i / AGENTS.length * TAU, x: W / 2, y: H / 2, spin: 0 })),
+    stars: [], parts: [], rings: [], boomed: false, ended: false, gone: false,
+  };
+  document.querySelectorAll('.pick button[data-v]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === V));
+}
+
+function boom() {
+  const s = st; s.boomed = true;
+  const cols = [...AGENTS.map(a => a.color), ...(s.cfg.burst === 'confetti' ? POP : [])];
+  const n = s.cfg.burst === 'splat' ? 46 : s.cfg.burst === 'confetti' ? 220 : 520;
+  for (let i = 0; i < n; i++) {
+    const a = rnd() * TAU, sp = (s.cfg.burst === 'splat' ? 260 : 120) + rnd() * (s.cfg.burst === 'splat' ? 900 : 1300);
+    s.parts.push({ x: W / 2, y: H / 2, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, c: cols[i % cols.length], life: 1, size: 2 + rnd() * (s.cfg.burst === 'splat' ? 70 : 6), rot: rnd() * TAU, vr: (rnd() - .5) * 12, shape: i % 3 });
+  }
+  for (let i = 0; i < 5; i++) s.rings.push({ r: 0, delay: i * .09, c: AGENTS[i].color });
+}
+
+function frame(now) {
+  const s = st, cfg = s.cfg;
+  const dt = Math.min(.05, (now - s.last) / 1000); s.last = now;
+  const t = (now - s.t0) / 1000;
+  const cx = W / 2, cy = H / 2, R0 = Math.min(W, H) * .36;
+
+  // Orbit: radius shrinks, spin speeds up as they fall in (like a drain)
+  const p = clamp((t - T_IN) / (T_MERGE - T_IN));
+  const r = t < T_IN ? R0 * (1.25 - .25 * easeOut(t / T_IN)) : R0 * Math.pow(1 - p, 1.5);
+  const omega = 1.4 / Math.pow(Math.max(r / R0, .1), .85);
+  s.ang += omega * dt;
+  const fadeIn = clamp(t / T_IN);
+  if (t >= T_MERGE && !s.boomed) boom();
+
+  // ---- background ----
+  ctx.globalCompositeOperation = 'source-over';
+  if (cfg.trail === 'goo') { ctx.clearRect(0, 0, W, H); gctx.clearRect(0, 0, W, H); }
+  else { ctx.fillStyle = cfg.bg; ctx.fillRect(0, 0, W, H); }
+
+  // ---- icons + trails ----
+  if (!s.boomed) {
+    for (const ic of s.icons) {
+      const a = s.ang + ic.off, wob = 1 + .04 * Math.sin(t * 3 + ic.off * 2);
+      ic.x = cx + Math.cos(a) * r * wob; ic.y = cy + Math.sin(a) * r * wob * (cfg.trail === 'stars' ? .62 : 1);
+      ic.hist.push([ic.x, ic.y]); if (ic.hist.length > 46) ic.hist.shift();
+      if (cfg.trail === 'stars') for (let k = 0; k < 4; k++) s.stars.push({ x: ic.x + (rnd() - .5) * 14, y: ic.y + (rnd() - .5) * 14, vx: (rnd() - .5) * 18, vy: (rnd() - .5) * 18, c: ic.a.color, life: 1, size: .8 + rnd() * 2.2 });
+    }
+    drawTrails(s, cfg, t);
+  }
+  if (cfg.trail === 'stars') drawStars(s, dt);
+
+  // merge flash/scale: icons shrink a bit as they converge
+  if (!s.boomed) {
+    const sc = lerp(1, .7, p) * fadeIn;
+    for (const ic of s.icons) {
+      ic.spin += dt * (1 + p * 6);
+      const sz = s.S * sc;
+      ctx.save(); ctx.translate(ic.x, ic.y); ctx.rotate(cfg.trail === 'dash' ? Math.sin(ic.spin * 2) * .25 : ic.spin * .6);
+      if (cfg.trail === 'glow' || cfg.trail === 'stars') { ctx.shadowColor = ic.a.color; ctx.shadowBlur = 24 + p * 30; }
+      ctx.globalAlpha = fadeIn; ctx.drawImage(ic.img, -sz / 2, -sz / 2, sz, sz);
+      ctx.restore();
+    }
+    // charge-up glow at the centre in the last second
+    const charge = clamp((t - (T_MERGE - 1)) / 1);
+    if (charge > 0 && cfg.trail !== 'dash' && cfg.trail !== 'goo') {
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 160 * charge + 10);
+      g.addColorStop(0, `rgba(255,255,255,${.9 * charge})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // ---- explosion ----
+  if (s.boomed) drawBoom(s, cfg, t - T_MERGE, dt);
+
+  // ---- end card / hand-off ----
+  if (t > T_BOOM && !s.ended) { s.ended = true; document.getElementById('end').classList.add('on'); }
+  if (FROZEN && t > T_BOOM) document.getElementById('end').style.transition = 'none';
+  if (t > T_END && !s.gone) { s.gone = true; if (!PREVIEW) location.href = NEXT; }
+  if (!FROZEN) requestAnimationFrame(frame);
+}
+
+function drawTrails(s, cfg) {
+  for (const ic of s.icons) {
+    const h = ic.hist, n = h.length; if (n < 2) continue;
+    if (cfg.trail === 'goo') { // fat blobs on the goo canvas melt into liquid trails
+      gctx.fillStyle = ic.a.color;
+      for (let i = 0; i < n; i += 2) { const k = i / n; gctx.beginPath(); gctx.arc(h[i][0], h[i][1], s.S * .55 * k, 0, TAU); gctx.fill(); }
+      gctx.beginPath(); gctx.arc(ic.x, ic.y, s.S * .62, 0, TAU); gctx.fill();
+      continue;
+    }
+    ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (cfg.trail === 'glow') ctx.globalCompositeOperation = 'lighter';
+    if (cfg.trail === 'dash') { ctx.setLineDash([2, 18]); }
+    // glow = a wide faint pass under a thin bright pass (no shadowBlur: it is too slow per segment)
+    const passes = cfg.trail === 'glow' ? [[5, .18], [1, 1]] : [[1, 1]];
+    for (const [wMul, aMul] of passes) for (let i = 1; i < n; i++) {
+      const k = i / n;
+      ctx.strokeStyle = cfg.trail === 'dash' ? '#1e1416' : ic.a.color;
+      ctx.globalAlpha = (cfg.trail === 'dash' ? .9 : k * (cfg.trail === 'stars' ? .25 : .9)) * aMul;
+      ctx.lineWidth = (cfg.trail === 'ribbon' ? s.S * .7 * k : cfg.trail === 'dash' ? 9 : 2 + 6 * k) * wMul;
+      ctx.beginPath(); ctx.moveTo(h[i - 1][0], h[i - 1][1]); ctx.lineTo(h[i][0], h[i][1]); ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawStars(s, dt) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  for (const p of s.stars) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * .4; }
+  s.stars = s.stars.filter(p => p.life > 0);
+  for (const p of s.stars) { ctx.globalAlpha = p.life; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.size, p.size); }
+  ctx.restore();
+}
+
+function drawBoom(s, cfg, bt, dt) {
+  const cx = W / 2, cy = H / 2, D = Math.hypot(W, H);
+  const drag = cfg.burst === 'confetti' ? .9 : .94;
+  for (const p of s.parts) {
+    p.vx *= Math.pow(drag, dt * 60); p.vy *= Math.pow(drag, dt * 60);
+    if (cfg.burst === 'confetti') p.vy += 500 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
+    p.life -= dt * (cfg.burst === 'splat' ? .15 : .5);
+  }
+  ctx.save();
+  if (cfg.burst === 'splat') {
+    // paint splats that grow until the screen is covered, then the end card sits on top
+    gctx.save();
+    for (const p of s.parts) { gctx.fillStyle = p.c; gctx.beginPath(); gctx.arc(p.x, p.y, p.size * (1 + bt * 2.2), 0, TAU); gctx.fill(); }
+    gctx.restore();
+    const cover = clamp((bt - 1) / .8);
+    if (cover > 0) { ctx.globalAlpha = cover; ctx.fillStyle = '#d4148e'; ctx.fillRect(0, 0, W, H); document.getElementById('end').style.color = '#fff'; }
+    ctx.restore(); return;
+  }
+  // flash
+  const flash = clamp(1 - bt / .35);
+  if (flash > 0) { ctx.globalAlpha = flash; ctx.fillStyle = cfg.burst === 'confetti' ? '#fff' : '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  if (cfg.burst !== 'confetti') ctx.globalCompositeOperation = 'lighter';
+  // shock rings
+  if (cfg.burst === 'rings' || cfg.burst === 'nova' || cfg.burst === 'confetti') {
+    for (const rg of s.rings) {
+      const k = clamp((bt - rg.delay) / 1.2); if (k <= 0 || k >= 1) continue;
+      ctx.globalAlpha = 1 - k; ctx.strokeStyle = cfg.burst === 'confetti' ? '#1e1416' : rg.c;
+      ctx.lineWidth = cfg.burst === 'rings' ? 40 * (1 - k) + 4 : 6;
+      ctx.beginPath(); ctx.arc(cx, cy, easeOut(k) * D * .7, 0, TAU); ctx.stroke();
+    }
+  }
+  if (cfg.burst === 'nova') { // light rays
+    const k = clamp(bt / 1.4);
+    for (let i = 0; i < 40; i++) {
+      const a = i / 40 * TAU + bt * .3, len = D * .6 * easeOut(k) * (.4 + .6 * ((i * 7) % 5) / 4);
+      ctx.globalAlpha = (1 - k) * .6; ctx.strokeStyle = AGENTS[i % 5].color; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); ctx.stroke();
+    }
+  }
+  for (const p of s.parts) {
+    if (p.life <= 0) continue;
+    ctx.globalAlpha = clamp(p.life);
+    ctx.fillStyle = p.c; ctx.strokeStyle = p.c;
+    if (cfg.burst === 'confetti') {
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot); const z = p.size * 2.4;
+      if (p.shape === 0) ctx.fillRect(-z, -z / 2.5, z * 2, z / 1.25);
+      else if (p.shape === 1) { ctx.beginPath(); ctx.moveTo(0, -z); ctx.lineTo(z, z); ctx.lineTo(-z, z); ctx.closePath(); ctx.fill(); }
+      else { ctx.lineWidth = z / 2.2; ctx.beginPath(); ctx.moveTo(-z * 1.5, 0); ctx.quadraticCurveTo(-z * .75, -z, 0, 0); ctx.quadraticCurveTo(z * .75, z, z * 1.5, 0); ctx.stroke(); }
+      ctx.restore();
+    } else if (cfg.burst === 'rings') { // streaks
+      ctx.lineWidth = p.size * .6; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * .05, p.y - p.vy * .05); ctx.stroke();
+    } else {
+      const rr = p.size * (cfg.burst === 'nova' ? .6 : 1);
+      ctx.globalAlpha = clamp(p.life) * .25; ctx.beginPath(); ctx.arc(p.x, p.y, rr * 3, 0, TAU); ctx.fill();
+      ctx.globalAlpha = clamp(p.life); ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.fill();
+    }
+  }
+  ctx.restore();
+  // colour wash that hands off to the end card
+  const wash = clamp((bt - 1.1) / .7);
+  if (wash > 0 && cfg.burst !== 'confetti') {
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, D * .6 * easeOut(wash));
+    AGENTS.forEach((a, i) => g.addColorStop(i / 4, a.color));
+    ctx.globalAlpha = wash * .85; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+  }
+  if (cfg.burst === 'confetti') {
+    const k = clamp((bt - 1) / .6);
+    if (k > 0) { ctx.fillStyle = '#d4148e'; ctx.beginPath(); ctx.arc(cx, cy, easeOut(k) * D * .6, 0, TAU); ctx.fill(); document.getElementById('end').style.color = '#fff'; }
+  }
+}
+
+// ---------- Controls ----------
+const go = () => { if (!PREVIEW) location.href = NEXT; };
+addEventListener('click', e => { if (!e.target.closest('.pick')) { if (PREVIEW) start(V); else go(); } });
+addEventListener('keydown', e => {
+  if (e.key >= '1' && e.key <= '5') { start(+e.key); history.replaceState(null, '', `?v=${e.key}${PREVIEW ? '&preview' : ''}`); }
+  else if (e.key === 'Escape' || e.key === 'Enter') go();
+});
+if (PREVIEW) {
+  document.getElementById('skip').textContent = 'Click to replay · keys 1–5';
+  const pick = document.getElementById('pick'); pick.hidden = false;
+  pick.innerHTML = VARIANTS.map((v, i) => `<button data-v="${i + 1}">${i + 1}. ${v.name}</button>`).join('') + '<button id="replay">Replay</button>';
+  pick.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.id === 'replay') return start(V);
+    start(+b.dataset.v); history.replaceState(null, '', `?v=${b.dataset.v}&preview`);
+  };
+}
+// ?at=3.2 renders one still frame at that time (for checking the look)
+const AT = qs.has('at') ? +qs.get('at') : null; let FROZEN = AT != null;
+const runFrozen = () => { start(V); const t0 = st.t0; for (let k = 1; k * 16.67 <= AT * 1000; k++) frame(t0 + k * 16.67); };
+if (FROZEN) { runFrozen(); addEventListener('resize', runFrozen); }
+else { start(V); requestAnimationFrame(frame); }
+</script>
+</body>
+</html>

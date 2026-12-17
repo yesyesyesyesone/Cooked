@@ -1,0 +1,9 @@
+node_modules/
+.DS_Store
+
+# personal scan output — never commit
+app/data.json
+
+# local dev tooling
+.claude/
+.impeccable/

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked — pick a look</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #fff; color: #111;
+    font-family: -apple-system, system-ui, sans-serif;
+    padding: 32px 24px 48px;
+  }
+  h1 { font-size: 22px; font-weight: 700; margin-bottom: 4px; }
+  .sub { color: #555; font-size: 14px; margin-bottom: 28px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 24px;
+  }
+  .opt { display: flex; flex-direction: column; gap: 10px; }
+  .opt-name { font-size: 15px; font-weight: 700; }
+  .opt-name small { font-weight: 400; color: #555; margin-left: 6px; }
+
+  /* Phone-shaped 9:16 preview of one slide */
+  .card {
+    aspect-ratio: 9 / 16;
+    border-radius: 20px;
+    padding: 22px 18px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    overflow: hidden; position: relative;
+    box-shadow: 0 10px 30px rgba(0,0,0,.12);
+  }
+  .bars { display: flex; gap: 4px; }
+  .bars i { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: .3; }
+  .bars i:first-child { opacity: 1; }
+  .kicker { font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-top: 18px; }
+  .head { font-size: 34px; line-height: .95; font-weight: 900; letter-spacing: -.03em; }
+  .stat { font-size: 13px; line-height: 1.35; }
+  .stat b { display: block; font-size: 40px; line-height: 1; font-weight: 900; letter-spacing: -.03em; margin-bottom: 4px; }
+</style>
+</head>
+<body>
+  <h1>Pick a look</h1>
+  <p class="sub">Gradient directions, all showing the same first slide. Tell me the letter you like.</p>
+  <div class="grid" id="grid"></div>
+
+<script>
+const DESIGNS = [
+  { letter: "A", name: "Ember", tag: "fire, very \"cooked\"", color: "#fff",
+    background: "radial-gradient(80% 45% at 100% 0%, rgba(255,140,0,.7) 0%, transparent 70%), linear-gradient(160deg, #b3122e 0%, #6e0b2e 55%, #2b0a3d 100%)" },
+  { letter: "B", name: "Matcha", tag: "fresh greens", color: "#0b2a14",
+    background: "linear-gradient(170deg, #e9ff70 0%, #7ee081 45%, #1f9e6e 100%)" },
+  { letter: "C", name: "Bubblegum", tag: "soft pastel", color: "#2a1240",
+    background: "linear-gradient(160deg, #ffd1e8 0%, #d9c2ff 50%, #9ed8ff 100%)" },
+  { letter: "D", name: "Midnight Neon", tag: "dark + glow", color: "#fff",
+    background: "radial-gradient(60% 40% at 85% 15%, #ff2bd6 0%, transparent 70%), radial-gradient(70% 45% at 10% 85%, #00e5ff 0%, transparent 70%), #0a0a14" },
+  { letter: "E", name: "Sunrise Paper", tag: "mostly white", color: "#1a1a1a",
+    background: "radial-gradient(110% 55% at 50% 110%, #ff8a5c 0%, #ffd08a 45%, transparent 75%), #fffaf3" },
+  {"letter": "F", "name": "Peach Fuzz", "tag": "saturated apricot with coral haze", "color": "#3D1408", "background": "radial-gradient(circle at 85% 12%, rgba(255,120,110,0.55) 0%, rgba(255,120,110,0) 45%), radial-gradient(circle at 10% 90%, rgba(255,214,150,0.7) 0%, rgba(255,214,150,0) 50%), linear-gradient(165deg, #FFB48F 0%, #FF9F82 55%, #FF8F7A 100%)"},
+  {"letter": "G", "name": "Lemonade", "tag": "sunny yellow with lime-slice sweep", "color": "#2A2300", "background": "conic-gradient(from 200deg at 15% 105%, rgba(190,235,90,0.65) 0deg, rgba(255,246,150,0.2) 50deg, rgba(190,235,90,0.55) 100deg, rgba(255,246,150,0) 140deg), radial-gradient(circle at 80% 8%, #FFF7A8 0%, rgba(255,247,168,0) 50%), linear-gradient(180deg, #FFE94D 0%, #FFD93A 100%)"},
+  {"letter": "H", "name": "Sherbet", "tag": "orange raspberry creamy swirl", "color": "#3A0A2C", "background": "radial-gradient(circle at 15% 15%, #FFB36B 0%, rgba(255,179,107,0) 55%), radial-gradient(circle at 90% 55%, #FF86B4 0%, rgba(255,134,180,0) 60%), radial-gradient(circle at 30% 100%, #FFA7C8 0%, rgba(255,167,200,0) 55%), linear-gradient(170deg, #FFA45C 0%, #FF8DA8 100%)"},
+  {"letter": "I", "name": "Cherry Cola", "tag": "dark cola with cherry glow", "color": "#FFEBD6", "background": "radial-gradient(ellipse at 50% 108%, #C2142F 0%, rgba(194,20,47,0) 60%), radial-gradient(circle at 88% 8%, rgba(120,20,40,0.8) 0%, rgba(120,20,40,0) 45%), linear-gradient(180deg, #2B0709 0%, #3E0A12 55%, #5A0C1A 100%)"},
+  {"letter": "J", "name": "Caramel", "tag": "molten caramel with glossy swirl", "color": "#FFF3D9", "background": "conic-gradient(from 130deg at 75% 30%, rgba(255,200,120,0.28) 0deg, rgba(90,40,10,0) 70deg, rgba(255,200,120,0.22) 160deg, rgba(90,40,10,0) 250deg, rgba(255,200,120,0.28) 360deg), linear-gradient(175deg, #9A5A1E 0%, #7A4214 50%, #4E260B 100%)"},
+  {"letter": "K", "name": "Deep Ocean", "tag": "abyssal blues with sonar glow", "color": "#E6FBFF", "background": "radial-gradient(120% 60% at 50% 105%, rgba(0,180,200,0.55) 0%, rgba(0,180,200,0) 60%), radial-gradient(80% 40% at 85% 8%, rgba(30,110,200,0.45) 0%, rgba(30,110,200,0) 70%), linear-gradient(180deg, #04162e 0%, #06305a 45%, #04223f 75%, #021226 100%)"},
+  {"letter": "L", "name": "Mint Ice", "tag": "frosted mint and pale aqua", "color": "#06303a", "background": "radial-gradient(90% 50% at 15% 12%, rgba(255,255,255,0.75) 0%, rgba(255,255,255,0) 70%), radial-gradient(100% 55% at 90% 95%, #8fe9d6 0%, rgba(143,233,214,0) 70%), linear-gradient(170deg, #d9fff1 0%, #b4f3e2 50%, #a2e8f0 100%)"},
+  {"letter": "M", "name": "Glacier", "tag": "icy blue with white crevasses", "color": "#0a1f44", "background": "conic-gradient(from 210deg at 20% 0%, rgba(255,255,255,0.7), rgba(255,255,255,0) 25%, rgba(255,255,255,0.45) 40%, rgba(255,255,255,0) 60%), radial-gradient(90% 50% at 80% 100%, #8ec5ff 0%, rgba(142,197,255,0) 70%), linear-gradient(180deg, #e6f4ff 0%, #bfe0fb 55%, #9fcdf5 100%)"},
+  {"letter": "N", "name": "Aurora", "tag": "green and violet northern lights", "color": "#F2FFFA", "background": "radial-gradient(70% 28% at 20% 28%, rgba(40,230,160,0.5) 0%, rgba(40,230,160,0) 70%), radial-gradient(70% 28% at 85% 52%, rgba(150,90,255,0.5) 0%, rgba(150,90,255,0) 70%), radial-gradient(80% 25% at 30% 80%, rgba(20,190,200,0.4) 0%, rgba(20,190,200,0) 70%), linear-gradient(180deg, #04101f 0%, #07243a 50%, #0a1633 100%)"},
+  {"letter": "O", "name": "Twilight", "tag": "indigo dusk fading to periwinkle", "color": "#FFFFFF", "background": "radial-gradient(60% 30% at 50% 100%, rgba(120,130,255,0.55) 0%, rgba(120,130,255,0) 75%), radial-gradient(40% 20% at 80% 10%, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0) 100%), linear-gradient(180deg, #1a1450 0%, #33298f 50%, #4a3fb0 80%, #3d4ac0 100%)"},
+  {"letter": "P", "name": "Grape Soda", "tag": "fizzy purple pop-can glow", "color": "#ffffff", "background": "radial-gradient(circle at 18% 12%, #7b2fd6 0, transparent 42%), radial-gradient(circle at 88% 92%, #b0229a 0, transparent 50%), radial-gradient(circle at 50% 50%, rgba(255,255,255,0.05) 0, transparent 30%), linear-gradient(160deg, #2a0a52 0%, #3b0f6e 50%, #1c0638 100%)"},
+  {"letter": "Q", "name": "Lava Lamp", "tag": "molten blobs in dark wax", "color": "#ffffff", "background": "radial-gradient(ellipse 60% 25% at 25% 78%, #c2410c 0, transparent 70%), radial-gradient(ellipse 45% 22% at 80% 30%, #b3261e 0, transparent 70%), radial-gradient(ellipse 40% 18% at 20% 18%, #9d174d 0, transparent 70%), linear-gradient(180deg, #2b0a1f 0%, #3a0d1f 55%, #4a1209 100%)"},
+  {"letter": "R", "name": "Synthwave Sunset", "tag": "retro horizon, dusk magenta", "color": "#ffffff", "background": "radial-gradient(circle at 50% 66%, #c2255c 0, #a3195b 18%, transparent 55%), repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0 2px, transparent 2px 7px), linear-gradient(180deg, #14082e 0%, #3a1066 38%, #7a1470 68%, #5b0f4f 100%)"},
+  {"letter": "S", "name": "Vaporwave Night", "tag": "indigo to teal arcade haze", "color": "#ffffff", "background": "radial-gradient(circle at 85% 12%, #8e24aa 0, transparent 45%), radial-gradient(circle at 15% 92%, #00796b 0, transparent 52%), linear-gradient(170deg, #1b1464 0%, #4a1a8c 50%, #0b4f5c 100%)"},
+  {"letter": "T", "name": "Cyber Lime", "tag": "acid lime with teal depth", "color": "#080c00", "background": "radial-gradient(circle at 90% 8%, #eaff5c 0, transparent 45%), radial-gradient(circle at 10% 95%, #14b8a6 0, transparent 50%), conic-gradient(from 200deg at 70% 55%, rgba(0,0,0,0) 0deg, rgba(0,0,0,0.06) 60deg, rgba(0,0,0,0) 140deg), linear-gradient(165deg, #c6ff1a 0%, #8be82a 55%, #3fd08a 100%)"},
+  {"letter": "U", "name": "Chrome", "tag": "brushed silver metallic bands", "color": "#0b0d12", "background": "linear-gradient(172deg,#f2f4f7 0%,#aeb4bf 13%,#eef0f4 27%,#929aa7 41%,#e8ebf0 55%,#a7adb9 69%,#f3f5f8 83%,#b6bcc7 100%)"},
+  {"letter": "V", "name": "Holographic", "tag": "iridescent pastel foil sheen", "color": "#15102b", "background": "linear-gradient(115deg,rgba(255,255,255,0.45) 0%,rgba(255,255,255,0) 35%,rgba(255,255,255,0.35) 70%,rgba(255,255,255,0) 100%),conic-gradient(from 210deg at 30% 25%,#ffb3d9,#b9a4ff,#9fe3ff,#b6ffd9,#fff2a8,#ffc2a0,#ffb3d9)"},
+  {"letter": "W", "name": "Mesh", "tag": "deep multi-blob mesh glow", "color": "#ffffff", "background": "radial-gradient(circle at 15% 10%,#6a2cff 0%,transparent 45%),radial-gradient(circle at 90% 35%,#c21f68 0%,transparent 45%),radial-gradient(circle at 20% 75%,#087a78 0%,transparent 48%),radial-gradient(circle at 85% 95%,#3a2bb0 0%,transparent 45%),#0f1b3d"},
+  {"letter": "X", "name": "Duotone", "tag": "hard-edged yellow pink stripes", "color": "#1b0a3c", "background": "repeating-linear-gradient(135deg,#ffd23f 0px,#ffd23f 70px,#ff86ad 70px,#ff86ad 140px)"},
+  {"letter": "Y", "name": "Spotlight", "tag": "single soft stage spotlight", "color": "#ffffff", "background": "radial-gradient(ellipse 75% 42% at 50% 40%,#5446c9 0%,#2b2a82 40%,rgba(7,7,26,0) 78%),#07071a"},
+];
+
+const grid = document.getElementById('grid');
+for (const d of DESIGNS) {
+  const opt = document.createElement('div');
+  opt.className = 'opt';
+  opt.innerHTML = `
+    <div class="opt-name">${d.letter} · ${d.name} <small>${d.tag}</small></div>
+    <div class="card" style="color:${d.color};background:${d.background}">
+      <div><div class="bars"><i></i><i></i><i></i><i></i></div><div class="kicker">Cooked · 2026</div></div>
+      <div class="head">How cooked are you?</div>
+      <div class="stat"><b>14.3</b>Harry Potter books written by you and your agents</div>
+    </div>`;
+  grid.appendChild(opt);
+}
+</script>
+</body>
+</html>

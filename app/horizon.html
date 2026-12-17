@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked — Horizon</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; }
+
+  /* The slide: horizon sits at --h (56% down) */
+  .slide {
+    --h: 56%;
+    position: relative;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    color: #fff;
+    font-family: -apple-system, system-ui, sans-serif;
+    background:
+      /* white sun sitting on the horizon */
+      radial-gradient(circle at 50% calc(var(--h) - 1.4vmin), #fff 0 2.6vmin, rgba(255,235,215,.85) 3vmin, transparent 4.4vmin),
+      /* orange glow along the horizon line */
+      radial-gradient(22% 3% at 50% var(--h), rgba(255,110,45,1), rgba(255,100,40,.45) 50%, transparent 100%),
+      radial-gradient(70% 1.4% at 50% var(--h), rgba(255,130,70,.6), transparent 100%),
+      /* sky: near-black → deep green → green band → blue haze → pale horizon */
+      linear-gradient(180deg,
+        #0d0f0d 0%,
+        #121a12 10%,
+        #1e3a1c 22%,
+        #2b5626 32%,
+        #2a5226 39%,
+        #2a4a44 45%,
+        #44709a 50%,
+        #8aa8cc 53.5%,
+        #c9d6e6 var(--h),
+        #101a10 calc(var(--h) + .2%),
+        #0b120b 100%);
+  }
+
+  /* Rolling glowing hills below the horizon */
+  .hills {
+    position: absolute; left: 0; right: 0; top: var(--h); bottom: 0;
+    background:
+      radial-gradient(80% 2.5% at 50% 2%,  rgba(170,235,140,.75), transparent 100%),
+      radial-gradient(55% 4% at 82% 11%, rgba(150,230,120,.6),  transparent 100%),
+      radial-gradient(50% 4.5% at 18% 21%, rgba(160,235,130,.75), transparent 100%),
+      radial-gradient(40% 3% at 62% 28%, rgba(110,190,95,.4),   transparent 100%),
+      radial-gradient(60% 5% at 68% 53%, rgba(155,230,125,.75), transparent 100%),
+      radial-gradient(45% 4% at 22% 66%, rgba(90,160,75,.35),   transparent 100%),
+      linear-gradient(180deg, #1a2c19 0%, #0d160d 22%, #0b130b 100%);
+    filter: blur(.5vmin);
+  }
+
+  /* Glitter, sparkles and film grain are drawn on this canvas */
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #grain { mix-blend-mode: soft-light; opacity: .45; }
+
+  /* Sample text so you can judge readability */
+  .copy {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: 4vh 6vw 6vh;
+  }
+  .bars { display: flex; gap: 6px; }
+  .bars i { flex: 1; height: 3px; border-radius: 2px; background: #fff; opacity: .3; }
+  .bars i:first-child { opacity: 1; }
+  .kicker { margin-top: 3vh; font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+  .head { margin-top: 4vh; font-size: clamp(40px, 9vmin, 96px); line-height: .95; font-weight: 900; letter-spacing: -.03em; max-width: 12ch; }
+  .stat { font-size: 15px; line-height: 1.4; max-width: 28ch; }
+  .stat b { display: block; font-size: clamp(48px, 10vmin, 110px); line-height: 1; font-weight: 900; letter-spacing: -.03em; margin-bottom: 6px; }
+</style>
+</head>
+<body>
+  <section class="slide" id="slide">
+    <div class="hills"></div>
+    <canvas id="glitter"></canvas>
+    <canvas id="grain"></canvas>
+
+    <div class="copy">
+      <div>
+        <div class="bars"><i></i><i></i><i></i><i></i></div>
+        <div class="kicker">Cooked · 2026</div>
+        <div class="head">How cooked are you?</div>
+      </div>
+      <div class="stat"><b>14.3</b>Harry Potter books written by you and your agents</div>
+    </div>
+  </section>
+
+<script>
+  const HORIZON = 0.56;
+  // Seeded random so the sparkles don't jump around on every resize
+  let seed = 7;
+  const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+  function star(ctx, x, y, size, alpha) {
+    // 4-point sparkle: soft glow + thin cross
+    const g = ctx.createRadialGradient(x, y, 0, x, y, size * 1.4);
+    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
+    g.addColorStop(.25, `rgba(255,240,210,${alpha * .45})`);
+    g.addColorStop(1, 'rgba(255,240,210,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, size * 1.4, 0, Math.PI * 2); ctx.fill();
+    for (const [dx, dy, len] of [[1, 0, size * 3], [0, 1, size * 4]]) {
+      const lg = ctx.createLinearGradient(x - dx * len, y - dy * len, x + dx * len, y + dy * len);
+      lg.addColorStop(0, 'rgba(255,230,190,0)');
+      lg.addColorStop(.5, `rgba(255,250,240,${alpha})`);
+      lg.addColorStop(1, 'rgba(255,230,190,0)');
+      ctx.strokeStyle = lg; ctx.lineWidth = Math.max(1, size * .12);
+      ctx.beginPath(); ctx.moveTo(x - dx * len, y - dy * len); ctx.lineTo(x + dx * len, y + dy * len); ctx.stroke();
+    }
+  }
+
+  function draw() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const W = innerWidth, H = innerHeight;
+
+    // Glitter specks + sparkles
+    const c = document.getElementById('glitter');
+    c.width = W * dpr; c.height = H * dpr;
+    const ctx = c.getContext('2d');
+    ctx.scale(dpr, dpr);
+    seed = 7;
+    const hy = H * HORIZON;
+    const palette = ['180,255,140', '255,220,120', '255,150,90', '200,255,200', '255,255,255'];
+    // dense specks clustered on the glowing hill bands, lighter in the sky
+    const bands = [0.02, 0.11, 0.21, 0.53];
+    for (let i = 0; i < 4000; i++) {
+      let x = rand() * W, y;
+      if (rand() < 0.8) {
+        const b = bands[Math.floor(rand() * bands.length)];
+        y = hy + (H - hy) * (b + (rand() - .5) * 0.06);
+      } else {
+        y = rand() * hy;
+      }
+      const a = (y > hy ? .9 : .35) * rand();
+      ctx.fillStyle = `rgba(${palette[Math.floor(rand() * palette.length)]},${a})`;
+      const s = rand() < .9 ? .7 : 1.4;
+      ctx.fillRect(x, y, s, s);
+    }
+    const u = Math.min(W, H) / 100;
+    star(ctx, W * .5, H * .40, u * 1.3, 1);      // the big one in the sky
+    const ground = [[.12, .655], [.34, .615], [.6, .652], [.9, .62], [.82, .735], [.25, .79], [.45, .61]];
+    for (const [fx, fy] of ground) star(ctx, W * fx, H * fy, u * (.5 + rand() * .5), .9);
+
+    // Film grain
+    const gc = document.getElementById('grain');
+    const gw = Math.ceil(W * dpr), gh = Math.ceil(H * dpr);
+    gc.width = gw; gc.height = gh;
+    const gctx = gc.getContext('2d');
+    const img = gctx.createImageData(gw, gh);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const v = Math.random() * 255;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+      img.data[i + 3] = 255;
+    }
+    gctx.putImageData(img, 0, 0);
+  }
+
+  draw();
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(draw, 120); });
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked — blue gradients, original vs recreation</title>
+<style>
+  :root { --h: min(520px, calc(100vh - 64px)); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0b0d; color: #c9ced8; font: 13px/1.4 ui-sans-serif, system-ui, sans-serif; }
+  header { display: flex; gap: 16px; align-items: baseline; padding: 14px 16px 6px; flex-wrap: wrap; }
+  header b { color: #fff; font-size: 14px; }
+  header a { color: #8fb0e0; }
+  .grid { display: flex; flex-wrap: wrap; gap: 18px; padding: 10px 16px 24px; }
+  .set { display: flex; gap: 4px; flex-direction: column; }
+  .set .row { display: flex; gap: 4px; }
+  .set span { color: #8a909c; font-size: 12px; }
+  .pane { position: relative; height: var(--h); aspect-ratio: 1 / 2; border-radius: 6px; overflow: hidden; background: #111; }
+  .pane img, .pane > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .single .pane { --h: min(calc(100vh - 70px), calc(100vw - 48px)); }
+  .dev .pane { --h: min(calc(100vh - 70px), calc((100vw - 60px) / 3 * 2)); }
+  .dev:not(.single) .pane { --h: 200px; }
+  .dev:not(.single) .grid { gap: 8px 12px; }
+</style>
+</head>
+<body>
+<header><b>Blue gradients</b><span>original (left) · recreation (right)</span><a href="?">all</a></header>
+<div class="grid" id="grid"></div>
+<script src="bands.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  document.write(q.has('dev') ? '<script src="dev/specs.js"><\/script>' : '<script src="looks.js"><\/script>');
+</script>
+<script>
+  const SET = q.has('dev') ? SPECS : LOOKS;
+  const only = q.has('i') ? +q.get('i') : null;
+  const grid = document.getElementById('grid');
+  if (only != null) document.body.classList.add('single');
+  if (q.has('dev')) document.body.classList.add('dev');
+  window.PANES = [];
+  SET.forEach((def, i) => {
+    if (only != null && i !== only) return;
+    const set = document.createElement('div'); set.className = 'set';
+    set.innerHTML = `<span>${i} · post ${def.post} · ${def.name}</span><div class="row">
+      <div class="pane"><img crossorigin="anonymous" alt="" src="https://pbs.twimg.com/media/${def.src}?format=jpg&name=${only != null ? 'orig' : 'small'}"></div>
+      <div class="pane mine"></div></div>`;
+    grid.appendChild(set);
+    const p = { i, def, pane: set.querySelector('.mine') };
+    if (!q.has('dev')) p.view = Bands.mount(p.pane, def);
+    PANES.push(p);
+  });
+  addEventListener('resize', () => PANES.forEach(p => p.view && p.view.resize()));
+  if (q.has('dev')) document.write('<script src="dev/sampler.js"><\/script>');
+</script>
+</body>
+</html>

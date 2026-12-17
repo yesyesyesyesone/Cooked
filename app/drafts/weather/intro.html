@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cooked · Local forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --water: #134a85; --navy: #0a1d36; --paper: #f4f7fb; --ink: #0a1d36;
+    --h0: #38c95c; --h2: #f4d43a; --h4: #d8301f; --h5: #d42c9e;
+    --top: 64px; --bot: 80px; --side: clamp(20px, 5vw, 72px);
+    --disp: 'Barlow Condensed', 'Arial Narrow', sans-serif; --text: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--water); color: #fff; font-family: var(--text); -webkit-font-smoothing: antialiased; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  /* Same station bug, clock and progress spine as the deck, so the cut into slide 1 changes nothing but the content */
+  .bugs { position: fixed; z-index: 10; top: 0; left: 0; right: 0; height: var(--top); display: flex; align-items: center; justify-content: space-between; padding: 0 var(--side); }
+  .station { display: flex; align-items: stretch; height: 30px; font-family: var(--disp); }
+  .station b { background: var(--paper); color: var(--ink); font-weight: 800; font-size: 19px; padding: 0 10px; display: grid; place-items: center; }
+  .station span { background: var(--navy); color: #fff; font-weight: 600; font-size: 15px; padding: 0 10px; display: grid; place-items: center; }
+  .clock { font-family: var(--disp); font-weight: 600; font-size: 16px; background: var(--navy); height: 30px; padding: 0 10px; display: flex; align-items: center; gap: 8px; }
+  .clock i { width: 8px; height: 8px; border-radius: 50%; background: var(--h4); }
+  .spine { position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: var(--bot); padding: 0 var(--side) 14px; display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 18px; }
+  .spine .ph { font-family: var(--disp); font-weight: 700; font-size: 17px; display: flex; height: 28px; }
+  .spine .ph b { display: grid; place-items: center; padding: 0 9px; color: var(--ink); background: var(--h0); }
+  .spine .ph span { display: grid; place-items: center; padding: 0 10px; background: var(--navy); white-space: nowrap; }
+  .steps { display: flex; height: 28px; background: var(--navy); padding: 9px 10px; gap: 2px; }
+  .steps i { flex: 1; background: rgba(255, 255, 255, .2); }
+  .steps i.gap { margin-left: 6px; }
+  .steps i.now { background: var(--h0); }
+  .spine .ct { font-family: var(--disp); font-weight: 700; font-size: 17px; height: 28px; padding: 0 10px; background: var(--paper); color: var(--ink); display: grid; place-items: center; }
+  @media (orientation: portrait) {
+    :root { --top: 58px; --bot: 92px; }
+    .spine { grid-template-columns: 1fr auto; grid-template-rows: auto auto; row-gap: 8px; align-content: end; }
+    .steps { grid-column: 1 / -1; grid-row: 2; height: 18px; padding: 5px 6px; gap: 1px; }
+    .steps i.gap { margin-left: 3px; }
+    .station span { display: none; }
+  }
+
+  /* The warning and the title card */
+  .card { position: fixed; z-index: 5; left: var(--side); right: var(--side); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: flex-start; }
+  .warn { display: flex; flex-direction: column; max-width: 100%; }
+  .warn .top { background: var(--h4); color: #fff; font-family: var(--disp); font-weight: 800; text-transform: uppercase; letter-spacing: .02em; font-size: min(10vh, 7.4vw); line-height: 1; padding: 12px clamp(14px, 2vw, 28px); }
+  .warn .bot { background: var(--navy); font-size: clamp(17px, 1.8vw, 26px); font-weight: 600; padding: 12px clamp(14px, 2vw, 28px); }
+  .title { margin-top: clamp(16px, 3vh, 36px); font-family: var(--disp); font-weight: 800; font-size: min(30vh, 24vw); line-height: .82; letter-spacing: -.02em; text-shadow: 0 4px 18px rgba(4, 14, 30, .5); }
+  .tag { margin-top: clamp(10px, 2vh, 20px); font-family: var(--disp); font-weight: 700; font-size: clamp(22px, 2.6vw, 40px); background: var(--paper); color: var(--ink); padding: 6px 14px; }
+  @media (orientation: portrait) { .warn .top { font-size: min(6vh, 10vw); } .title { font-size: min(18vh, 30vw); } }
+  .skip { position: fixed; right: var(--side); bottom: calc(var(--bot) + 14px); z-index: 12; border: 0; background: var(--paper); color: var(--ink); padding: 8px 16px; font: 700 17px var(--disp); letter-spacing: .02em; cursor: pointer; }
+  .skip:hover { background: #fff; }
+  .skip:focus-visible { outline: 3px solid var(--h2); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<canvas id="c" role="img" aria-label="A heat front sweeps across a weather map, an excessive heat warning goes up, and the forecast is called: Cooked"></canvas>
+<header class="bugs"><div class="station"><b>Cooked</b><span>Local forecast · 2026</span></div><div class="clock"><i></i><span id="clock">Live</span></div></header>
+<div class="card" id="card">
+  <div class="warn" id="warn"><div class="top">Excessive heat warning</div><div class="bot">In effect for your whole year of AI coding</div></div>
+  <h1 class="title" id="title">Cooked</h1>
+  <p class="tag" id="tag">Let’s see how cooked you are</p>
+</div>
+<footer class="spine" aria-hidden="true"><div class="ph"><b>1</b><span>Morning outlook</span></div><div class="steps" id="steps"></div><div class="ct">01 / 40</div></footer>
+<button class="skip" id="skip">Skip</button>
+
+<script>
+// Same map as the deck (identical generator, seed and size), so the last frame is slide 1's ground
+const MAP_SEED = 20261216;
+function makeMap(W, H, seed) {
+  let s = seed; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const P = new Float32Array(256 * 256); for (let i = 0; i < P.length; i++) P[i] = R();
+  const h = (a, b) => P[((a & 255) << 8) | (b & 255)];
+  const n2 = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u; return a + (b - a) * v; };
+  const fbm = (x, y, o) => { let t = 0, a = .5, f = 1, n = 0; for (let i = 0; i < o; i++) { t += n2(x * f + i * 17.3, y * f - i * 9.1) * a; n += a; a *= .5; f *= 2.03; } return t / n; };
+  const sc = Math.max(W, H) / 3.2;
+  const elev = (x, y) => fbm(x / sc + 3.1, y / sc + 1.7, 5) + (y / H) * .06 - .03;
+  const pres = (x, y) => fbm(x / (sc * 2.2) + 11, y / (sc * 2.2) + 4, 3);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); const img = g.createImageData(W, H), d = img.data;
+  // Elevation is banded by quantile, so every map is a bit under half water whatever the size
+  const E = new Float32Array(W * H); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) E[y * W + x] = elev(x, y);
+  const smp = []; for (let i = 0; i < E.length; i += 53) smp.push(E[i]); smp.sort((a, b) => a - b);
+  const q = p => smp[Math.min(smp.length - 1, Math.floor(p * smp.length))], COAST = q(.46);
+  const bands = [[q(.24), [14, 58, 108]], [COAST, [20, 72, 128]], [q(.62), [56, 90, 86]], [q(.76), [64, 99, 92]], [q(.89), [72, 108, 98]], [9, [82, 117, 103]]];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const e = E[y * W + x]; let col = bands[0][1]; for (const [t, c2] of bands) { if (e < t) { col = c2; break; } }
+    const k = (y * W + x) * 4; d[k] = col[0]; d[k + 1] = col[1]; d[k + 2] = col[2]; d[k + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  const step = Math.round(Math.min(W, H) / 6);
+  for (let x = step / 2; x < W; x += step) { g.beginPath(); g.moveTo(x + .5, 0); g.lineTo(x + .5, H); g.stroke(); }
+  for (let y = step / 2; y < H; y += step) { g.beginPath(); g.moveTo(0, y + .5); g.lineTo(W, y + .5); g.stroke(); }
+  const contour = (f, level, cell, style, width) => {
+    const cols = Math.ceil(W / cell) + 1, rows = Math.ceil(H / cell) + 1, v = new Float32Array(cols * rows);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) v[j * cols + i] = f(i * cell, j * cell);
+    g.strokeStyle = style; g.lineWidth = width; g.lineCap = 'round'; g.beginPath();
+    const ip = (a, b) => (level - a) / (b - a);
+    for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+      const a = v[j * cols + i], b = v[j * cols + i + 1], cc = v[(j + 1) * cols + i + 1], dd = v[(j + 1) * cols + i];
+      const x = i * cell, y = j * cell, pts = [];
+      if ((a < level) !== (b < level)) pts.push([x + ip(a, b) * cell, y]);
+      if ((b < level) !== (cc < level)) pts.push([x + cell, y + ip(b, cc) * cell]);
+      if ((dd < level) !== (cc < level)) pts.push([x + ip(dd, cc) * cell, y + cell]);
+      if ((a < level) !== (dd < level)) pts.push([x, y + ip(a, dd) * cell]);
+      for (let p = 0; p + 1 < pts.length; p += 2) { g.moveTo(pts[p][0], pts[p][1]); g.lineTo(pts[p + 1][0], pts[p + 1][1]); }
+    }
+    g.stroke();
+  };
+  contour(elev, COAST, 4, 'rgba(205,230,245,.55)', 1.4);
+  for (const lv of [.36, .42, .48, .54, .6, .66]) contour(pres, lv, 8, 'rgba(255,255,255,.2)', 1.3);
+  return c;
+}
+
+// ---------- Setup ----------
+const qs = new URLSearchParams(location.search);
+const PREVIEW = qs.has('preview');
+const NEXT = 'index.html';
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const AT = qs.has('at') ? +qs.get('at') : null, FROZEN = AT != null;
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const warn = document.getElementById('warn'), title = document.getElementById('title'), tag = document.getElementById('tag');
+document.getElementById('clock').textContent = 'Live · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const steps = document.getElementById('steps');
+[0, 8, 18, 30, 38].forEach((start, p, arr) => { const end = arr[p + 1] ?? 40; for (let i = start; i < end; i++) { const e = document.createElement('i'); if (i === start && i) e.className = 'gap'; if (i === 0) e.className = 'now'; steps.appendChild(e); } });
+
+let W = 0, H = 0, DPR = 1, MAP = null, RADAR = null, rg = null, field = null, FC = 0, FR = 0;
+const CELL = 7;
+const RAMP = [[56, 201, 92], [181, 224, 58], [244, 212, 58], [245, 154, 42], [216, 48, 31], [212, 44, 158]];
+const setup = () => {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR;
+  MAP = makeMap(Math.round(W * 2.2), H, MAP_SEED);
+  // A fixed field of storm texture; the front decides how hot each cell is at time t
+  FC = Math.ceil(W / CELL); FR = Math.ceil(H / CELL);
+  RADAR = document.createElement('canvas'); RADAR.width = FC; RADAR.height = FR; rg = RADAR.getContext('2d');
+  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const P = new Float32Array(64 * 64); for (let i = 0; i < P.length; i++) P[i] = R();
+  const n2 = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), h = (a, b) => P[((a & 63) << 6) | (b & 63)];
+    const a = h(xi, yi) + (h(xi + 1, yi) - h(xi, yi)) * u, b = h(xi, yi + 1) + (h(xi + 1, yi + 1) - h(xi, yi + 1)) * u; return a + (b - a) * v; };
+  field = new Float32Array(FC * FR);
+  for (let j = 0; j < FR; j++) for (let i = 0; i < FC; i++) field[j * FC + i] = (n2(i / 17, j / 17) * .75 + n2(i / 6.5 + 9, j / 6.5) * .25);
+};
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const easeOut = t => 1 - Math.pow(1 - t, 4);
+
+// Timeline (seconds)
+const T_FRONT0 = .15, T_FRONT1 = 1.85, T_WARN = 1.35, T_TITLE = 1.95, T_TAG = 2.25, T_CLEAR = 2.85, T_END = 3.6;
+
+function radar(t) {
+  // Front position: from off the left edge to past the right edge. Behind it the heat builds.
+  const fp = (q => 1 - (1 - q) * (1 - q))(clamp((t - T_FRONT0) / (T_FRONT1 - T_FRONT0)));
+  const fx = -.04 + fp * 1.3;                         // in screen widths
+  const fade = 1 - clamp((t - T_CLEAR) / (T_END - .2 - T_CLEAR));
+  if (fade <= 0) return;
+  const img = rg.createImageData(FC, FR), d = img.data;
+  for (let j = 0; j < FR; j++) for (let i = 0; i < FC; i++) {
+    const x = i / FC, behind = fx - x;
+    if (behind < 0) continue;
+    // heat: rises with distance behind the front, plus storm texture; the leading edge stays green
+    const v = clamp(behind * 1.05 + (field[j * FC + i] - .5) * .9 + .08);
+    if (field[j * FC + i] < .38 - behind * .3) continue;     // a few gaps so it reads as radar returns
+    const k = Math.min(5, Math.floor(v * 6)), c = RAMP[k], o = (j * FC + i) * 4;
+    d[o] = c[0]; d[o + 1] = c[1]; d[o + 2] = c[2]; d[o + 3] = Math.round(196 * fade);
+  }
+  rg.putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(RADAR, 0, 0, FC * CELL * DPR, FR * CELL * DPR);
+  // the front itself: a bright line where the heat arrives
+  if (fx > -.05 && fx < 1.05 && fade > .9) { ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(fx * W * DPR, 0, 3 * DPR, H * DPR); }
+}
+
+function wipe(el, p) { el.style.clipPath = `inset(0 ${(1 - clamp(p)) * 100}% 0 0)`; }
+function frame(t) {
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(MAP, 0, 0, W, H, 0, 0, cv.width, cv.height);
+  radar(t);
+  // Warning, title and tag wipe on like broadcast lower-thirds, then wipe off left to right
+  const out = easeOut(clamp((t - T_CLEAR) / .45));
+  const on = (t0, dur) => easeOut(clamp((t - t0) / dur));
+  const show = (el, t0, dur) => { const p = on(t0, dur); el.style.clipPath = out > 0 ? `inset(0 0 0 ${out * 100}%)` : `inset(0 ${(1 - p) * 100}% 0 0)`; el.style.opacity = p > 0 ? 1 : 0; };
+  show(warn, T_WARN, .45); show(title, T_TITLE, .5); show(tag, T_TAG, .4);
+}
+
+let t0 = 0, gone = false;
+function loop(now) {
+  const t = (now - t0) / 1000;
+  frame(t);
+  if (t >= T_END && !gone) { gone = true; leave(); }
+  if (!(PREVIEW && t > T_END + .3) && !gone) requestAnimationFrame(loop);
+}
+const leave = () => { if (!PREVIEW) location.replace(NEXT); };
+const start = () => { t0 = performance.now(); gone = false; requestAnimationFrame(loop); };
+const skipBtn = document.getElementById('skip');
+skipBtn.onclick = e => { e.stopPropagation(); if (PREVIEW) start(); else location.replace(NEXT); };
+addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); skipBtn.click(); } });
+if (PREVIEW) skipBtn.textContent = 'Replay';
+
+(async () => {
+  try { await document.fonts.ready; } catch {}
+  setup();
+  if (FROZEN) { frame(AT); addEventListener('resize', () => { setup(); frame(AT); }); return; }
+  if (REDUCED) {
+    // No sweep: the warning and title appear on the map, then on to the deck
+    frame(2.7); setTimeout(leave, 1600); return;
+  }
+  addEventListener('resize', setup);
+  start(); skipBtn.focus({ preventScroll: true });
+})();
+</script>
+</body>
+</html>

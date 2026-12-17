@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked — backgrounds</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0c0c0b; color: #f5f4ee; font-family: Poppins, -apple-system, sans-serif; padding: 32px; }
+  .wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 20px; }
+  figure { margin: 0; }
+  .tile { position: relative; aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; background: var(--bg); color: var(--ink); }
+  .tile .t { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 900; font-size: 30px; letter-spacing: -.04em; z-index: 1; }
+  figcaption { font-size: 13px; font-weight: 600; opacity: .75; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wall" id="wall"></div>
+<script src="backgrounds/registry.js"></script>
+<script src="backgrounds/bg-a.js"></script>
+<script src="backgrounds/bg-b.js"></script>
+<script src="backgrounds/bg-c.js"></script>
+<script src="backgrounds/bg-d.js"></script>
+<script src="backgrounds/bg-e.js"></script>
+<script>
+  const wall = document.getElementById('wall');
+  COOKED_BG.forEach((def, i) => {
+    const f = document.createElement('figure');
+    f.innerHTML = `<div class="tile"><div class="t">Sample title</div></div><figcaption>${i + 1}. ${def.name} — ${def.id} (${def.palette})</figcaption>`;
+    wall.appendChild(f);
+    try { mountBg(f.querySelector('.tile'), def); } catch (e) { f.querySelector('figcaption').textContent += ' — ERROR ' + e.message; }
+  });
+</script>
+</body>
+</html>

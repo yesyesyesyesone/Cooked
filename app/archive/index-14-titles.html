@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: Poppins, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  /* One full-screen slide at a time; scroll or swipe sideways, snaps to each page */
+  .grid {
+    display: flex; height: 100vh;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .grid::-webkit-scrollbar { display: none; }
+  .slide {
+    position: relative; overflow: hidden;
+    flex: 0 0 100vw; height: 100vh;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    background: var(--bg); color: var(--ink);
+  }
+
+  .slide .text {
+    position: absolute; inset: 0; z-index: 1;
+    padding: 72px 8vw 48px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  /* Words pop up each time a slide comes on screen */
+  .slide .text > * { opacity: 0; transform: translateY(28px) scale(.92); }
+  .slide.active .text > * { animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .slide .text > * { transform: none; }
+    .slide.active .text > * { animation: pop .3s ease forwards; }
+  }
+  h2 { font-size: clamp(40px, 7.5vw, 92px); line-height: 1; font-weight: 900; letter-spacing: -.04em; max-width: 14ch; text-wrap: balance; }
+
+  /* Progress bars across the top, like Wrapped stories (they take the slide's text colour) */
+  .progress { position: fixed; top: 20px; left: 8vw; right: 8vw; display: flex; gap: 6px; z-index: 10; color: var(--pc, #fff); }
+  .progress span { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: .3; }
+  .progress span.on { opacity: 1; }
+
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<main class="grid" id="grid"></main>
+
+<script src="backgrounds/registry.js"></script>
+<script src="backgrounds/bg-a.js"></script>
+<script src="backgrounds/bg-b.js"></script>
+<script src="backgrounds/bg-c.js"></script>
+<script src="backgrounds/bg-d.js"></script>
+<script src="backgrounds/bg-e.js"></script>
+
+<script>
+  // The 14 slides, in README order
+  const SLIDES = [
+    'How cooked are you?',
+    'Your first prompt',
+    'Your tokens this year',
+    'Words per million tokens',
+    'What it would have cost',
+    'Your top agent',
+    'Who did your thinking',
+    'Who wrote your code',
+    'Your model of the year',
+    'When you code the most',
+    'Your longest session',
+    'Time to get roasted',
+    'Your agent cards',
+    'Your final receipt',
+  ];
+  // Backgrounds live in backgrounds/*.js (20 of them, see backgrounds.html).
+  // Each slide gets its own, matched to what the slide is about; press B to flip through all 20.
+  const ORDER = [
+    'kitchen-egg-rain',     // Intro: how cooked are you
+    'code-terminal-pile',   // First ever prompt
+    'memphis-confetti',     // Total tokens: big scale reveal
+    'code-chat-drift',      // Words per 1M tokens
+    'loot-coins',           // API bill
+    'memphis-ribbon',       // Most used agent: the race
+    'memphis-frame',        // Brainstormer
+    'code-brace-frame',     // Coder
+    'loot-trophy',          // Model of the year
+    'time-night-shift',     // Heatmap / vampire index
+    'time-clockwork',       // Longest session
+    'kitchen-burnt-stack',  // Roast round
+    'loot-tags',            // Trading cards
+    'loot-receipt',         // Final verdict + receipt
+  ].map(id => Math.max(0, COOKED_BG.findIndex(d => d.id === id)));
+  const pick = i => COOKED_BG[ORDER[i]];
+  const grid = document.getElementById('grid');
+  const bgOf = [];
+  SLIDES.forEach((title, i) => {
+    const s = document.createElement('section');
+    s.className = 'slide';
+    s.innerHTML = `<div class="text"><h2></h2></div>`;
+    s.querySelector('h2').textContent = title;
+    grid.appendChild(s);
+    bgOf[i] = { idx: ORDER[i], root: mountBg(s, pick(i)) };
+  });
+  const swapBg = (i, idx) => {
+    const s = grid.children[i]; bgOf[i].root.remove();
+    bgOf[i] = { idx, root: mountBg(s, COOKED_BG[idx]) }; paint();
+  };
+
+  // Progress bars + arrow keys
+  const progress = document.getElementById('progress');
+  SLIDES.forEach(() => progress.appendChild(document.createElement('span')));
+  const bars = [...progress.children];
+  const current = () => Math.round(grid.scrollLeft / innerWidth);
+  const paint = () => {
+    bars.forEach((b, i) => b.classList.toggle('on', i <= current()));
+    const [bg, ink] = COOKED_FL[COOKED_BG[bgOf[Math.min(current(), SLIDES.length - 1)].idx].palette];
+    document.body.style.setProperty('--pc', ink); document.body.style.setProperty('--pbg', bg);
+  };
+  const go = i => grid.scrollTo({ left: Math.max(0, Math.min(SLIDES.length - 1, i)) * innerWidth, behavior: 'smooth' });
+  grid.addEventListener('scroll', paint);
+  // Replay the pop-up whenever a slide becomes the one on screen
+  const slides = [...grid.children];
+  const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('active', e.intersectionRatio > .6)), { root: grid, threshold: [0, .6] });
+  slides.forEach(s => io.observe(s));
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') go(current() + 1);
+    if (e.key === 'ArrowLeft') go(current() - 1);
+    if (e.key === 'b' || e.key === 'B') { const i = current(); swapBg(i, (bgOf[i].idx + 1) % COOKED_BG.length); }
+  });
+  // Mouse wheel scrolls up/down → move between pages
+  grid.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); grid.scrollLeft += e.deltaY; }
+  }, { passive: false });
+  paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #23284F; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+
+  /* One full-screen slide at a time; scroll or swipe sideways, snaps to each page */
+  .grid {
+    display: flex; height: 100vh;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .grid::-webkit-scrollbar { display: none; }
+  .slide {
+    position: relative; overflow: hidden;
+    flex: 0 0 100vw; height: 100vh;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    color: #fff; background: #23284F;
+  }
+  .slide .text {
+    position: absolute; inset: 0; z-index: 3;
+    padding: 72px 8vw 48px;
+    display: flex; flex-direction: column; justify-content: flex-start;
+    max-width: 760px;
+    text-shadow: 0 1px 14px rgba(20,22,48,.55);
+    pointer-events: none;
+  }
+  .num { font-size: 14px; font-weight: 700; letter-spacing: .12em; opacity: .85; margin-bottom: 16px; }
+  h2 { font-size: clamp(36px, 7vw, 80px); line-height: 1; font-weight: 900; letter-spacing: -.03em; margin-bottom: 18px; }
+  p { font-size: clamp(16px, 2.2vw, 22px); line-height: 1.4; max-width: 34ch; }
+
+  /* Indigo hour: the scene, then the 11px hatching and a little grain on top */
+  .scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hatch {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(255,238,224,.15) 0 1.3px, transparent 1.3px 11px);
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,.2), #000 38%, #000 70%, transparent 97%);
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,.2), #000 38%, #000 70%, transparent 97%);
+  }
+  .grain {
+    position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: .16; mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* Progress bars across the top, like Wrapped stories */
+  .progress { position: fixed; top: 20px; left: 8vw; right: 8vw; display: flex; gap: 6px; z-index: 10; }
+  .progress span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); }
+  .progress span.on { background: #fff; }
+
+  /* Background object motion */
+  .twinkle { animation: twinkle 4s ease-in-out infinite; }
+  .bob     { animation: bob 9s ease-in-out infinite; }
+  .float   { animation: float 7s ease-in-out infinite; }
+  .drift   { animation: drift 40s ease-in-out infinite alternate; }
+  .spin    { animation: spin 80s linear infinite; }
+  .blink   { animation: blink 2.4s steps(1) infinite; }
+  .flicker { animation: flicker 5s ease-in-out infinite; }
+  .flame   { transform-box: fill-box; transform-origin: 50% 100%; animation: flame 1.1s ease-in-out infinite alternate; }
+  .rise    { animation: rise 7s ease-out infinite; }
+  .sweep   { animation: sweep 9s ease-in-out infinite alternate; }
+  .shoot   { stroke-dasharray: 60 400; animation: shoot 6s ease-in infinite; }
+  .pulse   { transform-box: fill-box; transform-origin: center; animation: pulse 7s ease-in-out infinite; }
+  .shimmer { animation: shimmer 3s ease-in-out infinite; }
+  @keyframes twinkle { 50% { opacity: .15; } }
+  @keyframes bob     { 50% { transform: translateY(-16px); } }
+  @keyframes float   { 50% { transform: translateY(-22px); } }
+  @keyframes drift   { from { transform: translateX(-70px); } to { transform: translateX(70px); } }
+  @keyframes spin    { to { transform: rotate(360deg); } }
+  @keyframes blink   { 50% { opacity: .15; } }
+  @keyframes flicker { 0%,100% { opacity: 1; } 40% { opacity: .55; } 60% { opacity: .9; } }
+  @keyframes flame   { from { transform: scale(.94, .86); } to { transform: scale(1.04, 1.08); } }
+  @keyframes rise    { from { transform: translateY(0); opacity: .7; } to { transform: translateY(-160px); opacity: 0; } }
+  @keyframes sweep   { from { transform: rotate(-7deg); } to { transform: rotate(9deg); } }
+  @keyframes shoot   { 0%,70% { stroke-dashoffset: 460; opacity: 0; } 72% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+  @keyframes pulse   { 0%,100% { transform: scale(.9); opacity: .55; } 50% { transform: scale(1.08); opacity: 1; } }
+  @keyframes shimmer { 50% { opacity: .25; } }
+  @media (prefers-reduced-motion: reduce) { .scene * { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<main class="grid" id="grid"></main>
+
+<script>
+  // The 14 slides, in README order
+  const SLIDES = [
+    ['Intro Splash — "How Cooked Are You?"', 'Sets the vibe + total agents detected on your machine.'],
+    ['First Ever Prompt', 'Nostalgia hook: the exact first sentence you typed in 2026.'],
+    ['Total Tokens & The Harry Potter Meter', 'Big scale reveal: total tokens + how many Harry Potter books.'],
+    ['Words per 1 Million Tokens', 'Efficiency check: how many actual words your million tokens produced.'],
+    ['The API Bill & Subscription ROI', "Shock value: what it would've cost on raw API keys + real-world comparisons."],
+    ['Most Used Agent & Harness Breakdown', 'Bar/race view of every agent you used + Same-Minute Two-Timing callout.'],
+    ['Brainstormer of the Year', 'Which agent & model did all your thinking and planning.'],
+    ['Coder of the Year', 'Which model actually shipped most of your code.'],
+    ['Model of the Year', 'Spinning wheel: interactive spin reveal for your #1 overall model.'],
+    ['Most Active Time Heatmap', 'Dark green → light green → yellow → red → blank hourly chart + Vampire Index.'],
+    ['Longest Session & Spinner Tax', 'Your single biggest marathon chat + total hours waiting on AI.'],
+    ['The Roast Round', 'Favorite word, "You\'re absolutely right!" counter, AI Survival Score, and Side-Project Graveyard.'],
+    ['Collectible Agent Trading Cards', 'Swipeable cards for your top agents/models.'],
+    ['Final Verdict & Pull-Out CVS Receipt', 'Your Cooked Meter rank + full summary card + Work-Safe Blur + Export / 1v1 Friend Blend.'],
+  ];
+
+  // ---------- Indigo hour palette (0 / 25 / 50 / 75 / 100%) ----------
+  const P = { ink: '#23284F', deep: '#403D6E', mauve: '#826897', rose: '#DBA29E', peach: '#F4C99E', cream: '#FCE7CC' };
+  const RAMP = [P.ink, P.deep, P.mauve, P.rose, P.peach];
+  const W = 1600, H = 1000;
+
+  // ---------- drawing helpers (all coordinates in a 1600×1000 frame) ----------
+  const rng = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const f = n => +n.toFixed(1);
+  const grad = (id, stops, x2 = 0, y2 = 1, x1 = 0, y1 = 0) =>
+    `<linearGradient id="${id}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</linearGradient>`;
+  const radial = (id, stops) =>
+    `<radialGradient id="${id}">${stops.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('')}</radialGradient>`;
+  // The sky: the five indigo-hour stops, at positions the scene picks
+  const sky = (u, at = [0, .25, .5, .75, 1]) =>
+    `<defs>${grad(u + 'sky', at.map((o, i) => [o, RAMP[i]]))}</defs><rect width="${W}" height="${H}" fill="url(#${u}sky)"/>`;
+  const glow = (u, x, y, r, c = P.peach, a = .35) =>
+    `<defs>${radial(u, [[0, c, a], [1, c, 0]])}</defs><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${u})"/>`;
+
+  function smooth(pts) {
+    let d = `M${f(pts[0][0])},${f(pts[0][1])}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const [x, y] = pts[i], [nx, ny] = pts[i + 1];
+      d += ` Q${f(x)},${f(y)} ${f((x + nx) / 2)},${f((y + ny) / 2)}`;
+    }
+    const l = pts[pts.length - 1];
+    return d + ` L${f(l[0])},${f(l[1])}`;
+  }
+  // Rolling hills
+  function ridge(y, amp, seed, fill, op = 1) {
+    const r = rng(seed), a = r() * 6, b = r() * 6, c = r() * 6, pts = [];
+    for (let x = -60; x <= W + 60; x += 40)
+      pts.push([x, y + amp * (Math.sin(x / 270 + a) * .6 + Math.sin(x / 120 + b) * .3 + Math.sin(x / 50 + c) * .1)]);
+    return `<path d="${smooth(pts)} L${W + 60},${H + 10} L-60,${H + 10}Z" fill="${fill}" opacity="${op}"/>`;
+  }
+  // Jagged mountains
+  function peaks(y, h, seed, fill, op = 1, step = 90) {
+    const r = rng(seed); let d = `M-60,${y}`, i = 0;
+    for (let x = -60; x <= W + 60; x += step * (.5 + r()), i++)
+      d += ` L${f(x)},${f(y - h * (i % 2 ? .35 + r() * .65 : r() * .3))}`;
+    return `<path d="${d} L${W + 60},${y} L${W + 60},${H + 10} L-60,${H + 10}Z" fill="${fill}" opacity="${op}"/>`;
+  }
+  function stars(n, seed, ymax, xmin = 0) {
+    const r = rng(seed); let s = '';
+    for (let i = 0; i < n; i++) {
+      const x = xmin + r() * (W - xmin), y = r() * ymax, big = r() > .9;
+      s += `<circle class="${r() > .5 ? 'twinkle' : ''}" style="animation-delay:-${f(r() * 4)}s" cx="${f(x)}" cy="${f(y)}" r="${f(big ? 1.8 + r() : .6 + r() * 1.1)}" fill="${P.cream}" opacity="${f(.35 + r() * .6)}"/>`;
+    }
+    return s;
+  }
+  const sparkle = (x, y, s, c = P.cream, cls = 'twinkle', d = 0) =>
+    `<path class="${cls}" style="animation-delay:-${d}s" d="M${x},${y - s} Q${x},${y} ${x + s},${y} Q${x},${y} ${x},${y + s} Q${x},${y} ${x - s},${y} Q${x},${y} ${x},${y - s}Z" fill="${c}"/>`;
+  // Shimmering light on water under a low sun/moon
+  function reflection(cx, top, n, w0, seed) {
+    const r = rng(seed); let s = '';
+    for (let k = 0; k < n; k++) {
+      const y = top + 8 + k * 9 + k * k * 1.2, w = Math.max(30, w0 - k * (w0 / n) * .8 + (r() - .5) * 60);
+      s += `<rect class="shimmer" style="animation-delay:-${f(r() * 3)}s" x="${f(cx - w / 2 + (r() - .5) * 30)}" y="${f(y)}" width="${f(w)}" height="${f(2 + k * .25)}" rx="2" fill="${P.cream}" opacity="${f(.75 - k * .03)}"/>`;
+    }
+    return s;
+  }
+  // Diagonal hatch used inside some objects (opposite angle to the page hatching)
+  const hatchDef = (id, c = P.ink, a = .22, gap = 9) =>
+    `<pattern id="${id}" width="${gap}" height="${gap}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1.6" height="${gap}" fill="${c}" fill-opacity="${a}"/></pattern>`;
+
+  // ---------- one scene per slide ----------
+  const SCENES = [
+    // 1 Intro — striped sunset over three ridges
+    u => {
+      const cx = 1080, cy = 690, R = 250;
+      let gaps = ''; for (let k = 0; k < 7; k++) gaps += `<rect x="0" y="${640 + k * 44}" width="${W}" height="${f(4 + k * 3.2)}" fill="#000"/>`;
+      return sky(u) + stars(70, 11, 520) + glow(u + 'g', cx, cy, 480, P.peach, .4) +
+        `<defs>${grad(u + 'sun', [[0, P.cream], [.5, P.peach], [1, P.rose]])}<mask id="${u}m"><rect width="${W}" height="${H}" fill="#fff"/>${gaps}</mask></defs>
+         <g class="bob"><circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#${u}sun)" mask="url(#${u}m)"/></g>` +
+        ridge(770, 50, 3, P.mauve, .9) + ridge(850, 45, 7, P.deep) + ridge(935, 30, 9, P.ink);
+    },
+    // 2 First ever prompt — crescent moon, shooting star, mountains
+    u => sky(u, [0, .3, .58, .82, 1]) + stars(140, 21, 640) +
+      glow(u + 'g', 1250, 250, 240, P.cream, .18) +
+      `<defs><mask id="${u}m"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="1292" cy="222" r="102" fill="#000"/></mask>
+         ${grad(u + 'ss', [[0, P.cream, 0], [1, P.cream, 1]], 0, 0, 1, 1)}</defs>
+       <circle cx="1250" cy="250" r="110" fill="${P.cream}" mask="url(#${u}m)"/>
+       <line class="shoot" x1="1080" y1="110" x2="860" y2="230" stroke="${P.cream}" stroke-width="2.5" stroke-linecap="round"/>` +
+      peaks(720, 280, 5, P.mauve, .75) + peaks(820, 200, 8, P.deep) + ridge(940, 25, 4, P.ink),
+
+    // 3 Tokens & Harry Potter — a skyline of stacked books, loose pages floating
+    u => {
+      const r = rng(31), cols = [P.deep, P.mauve, P.ink, P.rose];
+      let books = '', pages = '';
+      [[920, 9], [1100, 15], [1280, 11], [1450, 17]].forEach(([x, n], s) => {
+        let y = 990;
+        for (let i = 0; i < n; i++) {
+          const w = 130 + r() * 60, h = 20 + r() * 20, dx = (r() - .5) * 26, c = cols[(i + s) % 4];
+          y -= h + 2;
+          books += `<rect x="${f(x - w / 2 + dx)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="3" fill="${c}"/>
+                    <rect x="${f(x - w / 2 + dx + 12)}" y="${f(y + h * .35)}" width="${f(w * .22)}" height="2.5" fill="${P.cream}" opacity=".45"/>`;
+        }
+      });
+      for (let i = 0; i < 9; i++) {
+        const x = 840 + r() * 700, y = 120 + r() * 300, a = (r() - .5) * 60;
+        pages += `<g class="float" style="animation-delay:-${f(r() * 7)}s;animation-duration:${f(6 + r() * 4)}s"><rect x="${f(x)}" y="${f(y)}" width="24" height="32" rx="2" fill="${P.cream}" opacity=".55" transform="rotate(${f(a)} ${f(x + 12)} ${f(y + 16)})"/></g>`;
+      }
+      return sky(u) + stars(50, 33, 420) + ridge(800, 40, 34, P.mauve, .7) + books + pages + ridge(975, 8, 35, P.ink);
+    },
+    // 4 Words per million — sun sinking into the sea, a lone sailboat
+    u => sky(u, [0, .2, .4, .56, .62]) + stars(40, 41, 300) +
+      `<defs><clipPath id="${u}c"><rect width="${W}" height="620"/></clipPath>
+         ${grad(u + 'sun', [[0, P.cream], [1, P.peach]])}
+         ${grad(u + 'sea', [[0, P.rose], [.3, P.mauve], [.7, P.deep], [1, P.ink]])}</defs>
+       <g clip-path="url(#${u}c)">${glow(u + 'g', 1040, 620, 360, P.cream, .35)}<g class="bob"><circle cx="1040" cy="640" r="165" fill="url(#${u}sun)"/></g></g>` +
+      `<path d="M-20,620 L40,588 L90,600 L150,572 L210,596 L270,584 L330,606 L400,620Z" fill="${P.deep}" opacity=".85"/>` +
+      `<rect y="620" width="${W}" height="380" fill="url(#${u}sea)"/>` + reflection(1040, 620, 20, 320, 43) +
+      `<g class="float" style="animation-duration:9s"><path d="M600,612 L680,612 L668,626 L612,626Z" fill="${P.ink}"/><path d="M640,610 L640,540 L676,606Z" fill="${P.ink}"/><path d="M636,606 L636,556 L606,606Z" fill="${P.deep}"/></g>`,
+
+    // 5 API bill — ringed planet, moons, drifting coins
+    u => {
+      const cx = 1120, cy = 500, r = rng(51);
+      let coins = '';
+      for (let i = 0; i < 7; i++) {
+        const x = 820 + r() * 720, y = 160 + r() * 700, s = 14 + r() * 14;
+        coins += `<g class="float" style="animation-delay:-${f(r() * 7)}s;animation-duration:${f(5 + r() * 5)}s"><ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s)}" ry="${f(s * (.35 + r() * .65))}" fill="${P.peach}" stroke="${P.cream}" stroke-width="2"/></g>`;
+      }
+      return sky(u, [0, .35, .62, .86, 1]) + stars(150, 52, 1000) + glow(u + 'g', cx, cy, 420, P.rose, .25) +
+        `<defs>${grad(u + 'pl', [[0, P.peach], [.35, P.rose], [.7, P.mauve], [1, P.deep]], 1, 1)}${hatchDef(u + 'h')}
+           <clipPath id="${u}front"><rect x="600" y="${cy}" width="1100" height="300"/></clipPath></defs>
+         <g transform="rotate(-16 ${cx} ${cy})">
+           <ellipse cx="${cx}" cy="${cy}" rx="340" ry="64" fill="none" stroke="${P.peach}" stroke-width="14" opacity=".85"/>
+           <ellipse cx="${cx}" cy="${cy}" rx="296" ry="52" fill="none" stroke="${P.rose}" stroke-width="6" opacity=".7"/>
+           <circle cx="${cx}" cy="${cy}" r="180" fill="url(#${u}pl)"/><circle cx="${cx}" cy="${cy}" r="180" fill="url(#${u}h)"/>
+           <g clip-path="url(#${u}front)">
+             <ellipse cx="${cx}" cy="${cy}" rx="340" ry="64" fill="none" stroke="${P.peach}" stroke-width="14"/>
+             <ellipse cx="${cx}" cy="${cy}" rx="296" ry="52" fill="none" stroke="${P.rose}" stroke-width="6"/>
+           </g>
+         </g>
+         <circle cx="790" cy="760" r="28" fill="${P.rose}"/><circle cx="1470" cy="250" r="14" fill="${P.cream}"/>` + coins;
+    },
+    // 6 Most used agent — hot-air balloons racing over dunes
+    u => {
+      const env = 'M0,-100 C70,-100 95,-40 70,15 C55,50 25,70 15,90 L-15,90 C-25,70 -55,50 -70,15 C-95,-40 -70,-100 0,-100Z';
+      const balloon = (x, y, s, a, b, d, dur) =>
+        `<g class="float" style="animation-delay:-${d}s;animation-duration:${dur}s"><g transform="translate(${x} ${y}) scale(${s})">
+           <clipPath id="${u}c${x}"><path d="${env}"/></clipPath>
+           <g clip-path="url(#${u}c${x})"><rect x="-100" y="-110" width="200" height="210" fill="${a}"/>
+             <ellipse cx="0" cy="-5" rx="46" ry="110" fill="${b}"/><ellipse cx="0" cy="-5" rx="16" ry="110" fill="${a}"/>
+             <rect x="-100" y="-10" width="200" height="6" fill="${P.cream}" opacity=".5"/></g>
+           <path d="M-14,90 L-10,118 M14,90 L10,118" stroke="${P.ink}" stroke-width="2.5"/>
+           <rect x="-13" y="116" width="26" height="20" rx="3" fill="${P.ink}"/></g></g>`;
+      return sky(u) + stars(40, 61, 340) +
+        balloon(1440, 260, .85, P.mauve, P.rose, 2, 8) +
+        ridge(720, 60, 21, P.mauve, .8) +
+        balloon(1140, 430, 1.6, P.rose, P.peach, 0, 9) +
+        balloon(900, 560, .6, P.peach, P.rose, 4, 6) +
+        ridge(800, 70, 22, P.deep, .9) + ridge(885, 50, 23, P.deep) + ridge(955, 30, 24, P.ink);
+    },
+    // 7 Brainstormer — a sea of clouds under a small moon
+    u => {
+      const cloud = (x, y, s, fill, op, d, dur) =>
+        `<g class="drift" style="animation-delay:-${d}s;animation-duration:${dur}s" opacity="${op}"><g transform="translate(${x} ${y}) scale(${s})" fill="${fill}">
+           <circle cx="0" cy="0" r="60"/><circle cx="58" cy="-28" r="72"/><circle cx="125" cy="-6" r="58"/><circle cx="175" cy="16" r="40"/><circle cx="-52" cy="16" r="40"/>
+           <rect x="-92" y="14" width="306" height="42" rx="21"/></g></g>`;
+      return sky(u, [0, .28, .55, .8, 1]) + stars(60, 71, 380) + glow(u + 'g', 1320, 210, 200, P.cream, .25) +
+        `<circle cx="1320" cy="210" r="48" fill="${P.cream}"/>` +
+        cloud(860, 430, .9, P.mauve, .55, 5, 50) + cloud(1300, 470, 1.1, P.mauve, .6, 18, 60) +
+        cloud(980, 640, 1.5, P.rose, .85, 9, 45) + cloud(240, 760, 1.3, P.rose, .7, 30, 55) +
+        cloud(1260, 780, 2.2, P.peach, .95, 2, 38) + cloud(560, 900, 2.6, P.cream, .9, 14, 48);
+    },
+    // 8 Coder — city skyline with lit windows and a blinking antenna
+    u => {
+      const r = rng(81); let far = '', near = '', top = { h: 0 };
+      for (let x = -20; x < W; ) { const w = 40 + r() * 60, h = 140 + r() * 220; far += `<rect x="${f(x)}" y="${f(H - h)}" width="${f(w)}" height="${f(h)}" fill="${P.mauve}" opacity=".6"/>`; x += w + 4; }
+      for (let x = -10; x < W; ) {
+        const w = 70 + r() * 90, h = x < 760 ? 120 + r() * 120 : 220 + r() * 330;
+        near += `<rect x="${f(x)}" y="${f(H - h)}" width="${f(w)}" height="${f(h)}" fill="${P.ink}"/>`;
+        for (let wy = H - h + 18; wy < H - 20; wy += 28)
+          for (let wx = x + 12; wx < x + w - 16; wx += 20)
+            if (r() < .3) near += `<rect class="${r() < .15 ? 'flicker' : ''}" style="animation-delay:-${f(r() * 5)}s" x="${f(wx)}" y="${f(wy)}" width="8" height="12" fill="${P.peach}" opacity="${f(.55 + r() * .4)}"/>`;
+        if (h > top.h) top = { h, x: x + w / 2 };
+        x += w + 6;
+      }
+      const ay = H - top.h;
+      return sky(u) + stars(60, 82, 380) + glow(u + 'g', 1300, 230, 220, P.cream, .2) +
+        `<circle cx="1300" cy="230" r="62" fill="${P.peach}"/>` + far + near +
+        `<line x1="${f(top.x)}" y1="${f(ay)}" x2="${f(top.x)}" y2="${f(ay - 90)}" stroke="${P.ink}" stroke-width="5"/>
+         <circle class="blink" cx="${f(top.x)}" cy="${f(ay - 94)}" r="7" fill="${P.rose}"/>`;
+    },
+    // 9 Model of the year — a slowly turning ferris wheel on the hill
+    u => {
+      const cx = 1130, cy = 520, R = 300; let spokes = '', cabins = '';
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R;
+        spokes += `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="${P.peach}" stroke-width="2" opacity=".75"/>`;
+        cabins += `<circle cx="${f(x)}" cy="${f(y)}" r="17" fill="${i % 3 ? P.rose : P.cream}" stroke="${P.ink}" stroke-width="3"/>`;
+      }
+      return sky(u) + stars(80, 91, 460) + glow(u + 'g', cx, cy, 420, P.peach, .25) + ridge(760, 40, 92, P.mauve, .8) +
+        `<path d="M${cx},${cy} L${cx - 190},900 M${cx},${cy} L${cx + 190},900" stroke="${P.ink}" stroke-width="12" stroke-linecap="round"/>
+         <g class="spin" style="transform-origin:${cx}px ${cy}px">
+           <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${P.cream}" stroke-width="6" opacity=".9"/>
+           <circle cx="${cx}" cy="${cy}" r="${R * .9}" fill="none" stroke="${P.peach}" stroke-width="2" opacity=".7"/>
+           ${spokes}${cabins}</g>
+         <circle cx="${cx}" cy="${cy}" r="20" fill="${P.ink}"/>` +
+        ridge(880, 40, 31, P.deep) + ridge(950, 25, 32, P.ink);
+    },
+    // 10 Heatmap — the sun's path through the day, hour by hour
+    u => {
+      const hz = 760, cx = 1060, rx = 500, ry = 430, cols = [P.mauve, P.rose, P.peach, P.cream, P.peach, P.rose, P.mauve];
+      let suns = '', lines = '';
+      cols.forEach((c, i) => {
+        const t = .12 + i / 6 * .76, a = Math.PI * (1 - t), x = cx + Math.cos(a) * rx, y = hz - Math.sin(a) * ry, s = 16 + 26 * Math.sin(a);
+        suns += `<circle class="pulse" style="animation-delay:${i * 1}s" cx="${f(x)}" cy="${f(y)}" r="${f(s)}" fill="${c}"/>`;
+      });
+      for (let x = -1600; x <= 3200; x += 160) lines += `<line x1="${cx}" y1="${hz}" x2="${x}" y2="${H}" stroke="${P.mauve}" stroke-width="1.5" opacity=".4"/>`;
+      for (let k = 1; k < 9; k++) lines += `<line x1="0" x2="${W}" y1="${f(hz + k * k * 3.6)}" y2="${f(hz + k * k * 3.6)}" stroke="${P.mauve}" stroke-width="1.5" opacity=".35"/>`;
+      return sky(u, [0, .25, .48, .68, .76]) + stars(50, 101, 300) +
+        `<path d="M${cx - rx},${hz} A${rx},${ry} 0 0 1 ${cx + rx},${hz}" fill="none" stroke="${P.cream}" stroke-width="2" stroke-dasharray="4 12" opacity=".5"/>` +
+        suns + peaks(hz, 90, 102, P.mauve, .85, 70) +
+        `<defs>${grad(u + 'gr', [[0, P.deep], [1, P.ink]])}</defs><rect y="${hz}" width="${W}" height="${H - hz}" fill="url(#${u}gr)"/>` + lines;
+    },
+    // 11 Longest session — a long road to the horizon, poles and wires
+    u => {
+      const hz = 600, vx = 1000; let dashes = '', poles = '', tops = [];
+      for (let k = 0; k < 14; k++) {
+        const t1 = (k / 14) ** 2, t2 = ((k + .45) / 14) ** 2, y1 = hz + 400 * t1, y2 = hz + 400 * t2, w1 = 1 + 9 * t1, w2 = 1 + 9 * t2;
+        dashes += `<path d="M${f(vx - w1)},${f(y1)} L${f(vx + w1)},${f(y1)} L${f(vx + w2)},${f(y2)} L${f(vx - w2)},${f(y2)}Z" fill="${P.cream}" opacity=".85"/>`;
+      }
+      for (let k = 1; k <= 9; k++) {
+        const t = (k / 9) ** 2, x = vx + 30 + 560 * t, y = hz + 400 * t, h = 14 + 340 * t, w = 1 + 6 * t;
+        poles += `<line x1="${f(x)}" y1="${f(y)}" x2="${f(x)}" y2="${f(y - h)}" stroke="${P.ink}" stroke-width="${f(w)}"/><line x1="${f(x - h * .12)}" y1="${f(y - h * .92)}" x2="${f(x + h * .12)}" y2="${f(y - h * .92)}" stroke="${P.ink}" stroke-width="${f(w * .7)}"/>`;
+        tops.push([x, y - h * .92]);
+      }
+      let wires = `<path d="M${vx + 30},${hz - 13}`;
+      tops.forEach(([x, y], i) => { const [px, py] = i ? tops[i - 1] : [vx + 30, hz - 13]; wires += ` Q${f((px + x) / 2)},${f((py + y) / 2 + 8 + i * 4)} ${f(x)},${f(y)}`; });
+      wires += `" fill="none" stroke="${P.ink}" stroke-width="1.5" opacity=".8"/>`;
+      return sky(u, [0, .2, .4, .55, .6]) + stars(40, 111, 280) +
+        `<defs><clipPath id="${u}c"><rect width="${W}" height="${hz}"/></clipPath>${grad(u + 'gr', [[0, P.deep], [1, P.ink]])}</defs>
+         <g clip-path="url(#${u}c)">${glow(u + 'g', vx, hz, 320, P.cream, .4)}<circle cx="${vx}" cy="${hz + 20}" r="95" fill="${P.cream}"/></g>` +
+        peaks(hz, 130, 112, P.mauve, .85, 80) +
+        `<rect y="${hz}" width="${W}" height="${H - hz}" fill="url(#${u}gr)"/>
+         <path d="M${vx - 6},${hz} L${vx + 6},${hz} L${vx + 380},${H} L${vx - 380},${H}Z" fill="${P.ink}" opacity=".75"/>
+         <path d="M${vx - 6},${hz} L${vx - 380},${H} M${vx + 6},${hz} L${vx + 380},${H}" stroke="${P.peach}" stroke-width="2" opacity=".5"/>` +
+        dashes + wires + poles;
+    },
+    // 12 Roast round — campfire in the pines, smoke and sparks
+    u => {
+      const r = rng(121), fx = 1150, fy = 890;
+      const tree = (x, b, h, c, op = 1) => `<path d="M${f(x)},${f(b - h)} L${f(x + h * .22)},${f(b - h * .55)} L${f(x + h * .12)},${f(b - h * .55)} L${f(x + h * .3)},${f(b - h * .15)} L${f(x + h * .18)},${f(b - h * .15)} L${f(x + h * .36)},${f(b)} L${f(x - h * .36)},${f(b)} L${f(x - h * .18)},${f(b - h * .15)} L${f(x - h * .3)},${f(b - h * .15)} L${f(x - h * .12)},${f(b - h * .55)} L${f(x - h * .22)},${f(b - h * .55)}Z" fill="${c}" opacity="${op}"/>`;
+      let farT = '', nearT = '', sparks = '';
+      for (let x = -20; x < W + 40; x += 34 + r() * 30) farT += tree(x, 830 + r() * 20, 90 + r() * 90, P.mauve, .75);
+      [[80, 420], [230, 330], [1500, 460], [1370, 300], [1600, 380], [860, 240]].forEach(([x, h]) => nearT += tree(x, 990, h, P.ink));
+      for (let i = 0; i < 9; i++) sparks += `<circle class="rise" style="animation-delay:-${f(r() * 7)}s;animation-duration:${f(3 + r() * 3)}s" cx="${f(fx - 50 + r() * 100)}" cy="${f(fy - 120 - r() * 80)}" r="${f(1.5 + r() * 2)}" fill="${P.peach}"/>`;
+      const flame = (s, c, d) => `<g transform="translate(${fx} ${fy - 10}) scale(${s})"><path class="flame" style="animation-delay:-${d}s" d="M0,0 C-62,-8 -52,-92 0,-200 C8,-128 62,-112 52,-42 C46,-10 22,0 0,0Z" fill="${c}"/></g>`;
+      return sky(u, [0, .35, .65, .88, 1]) + stars(160, 122, 640) + farT + ridge(900, 18, 123, P.deep) +
+        `<g class="flicker">${glow(u + 'g', fx, fy - 60, 300, P.peach, .45)}</g>` +
+        [0, 1, 2].map(i => `<path class="rise" style="animation-delay:-${i * 2.3}s" d="M${fx + i * 14 - 14},${fy - 220} q-30,-50 0,-100 t0,-100" fill="none" stroke="${P.mauve}" stroke-width="12" stroke-linecap="round" opacity=".45"/>`).join('') +
+        flame(1.15, P.rose, 0) + flame(.85, P.peach, .4) + flame(.5, P.cream, .8) +
+        `<rect x="${fx - 95}" y="${fy - 12}" width="190" height="24" rx="12" fill="${P.deep}" transform="rotate(14 ${fx} ${fy})"/>
+         <rect x="${fx - 95}" y="${fy - 12}" width="190" height="24" rx="12" fill="${P.ink}" transform="rotate(-14 ${fx} ${fy})"/>` +
+        sparks + ridge(955, 14, 124, P.ink) + nearT;
+    },
+    // 13 Trading cards — holographic cards floating in the dusk
+    u => {
+      const card = (x, y, rot, s, a, b, d, i) =>
+        `<g class="float" style="animation-delay:-${d}s;animation-duration:${6 + i}s"><g transform="translate(${x} ${y}) rotate(${rot}) scale(${s})">
+           <defs>${grad(u + 'c' + i, [[0, a], [1, b]], 1, 1)}</defs>
+           <rect x="-110" y="-155" width="220" height="310" rx="18" fill="url(#${u}c${i})" stroke="${P.cream}" stroke-opacity=".6" stroke-width="3"/>
+           <rect x="-110" y="-155" width="220" height="310" rx="18" fill="url(#${u}h)"/>
+           <rect x="-94" y="-139" width="188" height="278" rx="10" fill="none" stroke="${P.cream}" stroke-opacity=".35" stroke-width="2"/>
+           <circle cx="0" cy="-50" r="46" fill="${P.cream}" opacity=".9"/>
+           <path d="M0,-80 Q0,-50 30,-50 Q0,-50 0,-20 Q0,-50 -30,-50 Q0,-50 0,-80Z" fill="${b}"/>
+           <rect x="-70" y="30" width="140" height="10" rx="5" fill="${P.cream}" opacity=".7"/>
+           <rect x="-70" y="56" width="${60 + i * 14}" height="8" rx="4" fill="${P.cream}" opacity=".45"/>
+           <rect x="-70" y="78" width="${100 - i * 8}" height="8" rx="4" fill="${P.cream}" opacity=".45"/></g></g>`;
+      return sky(u) + stars(90, 131, 700) + `<defs>${hatchDef(u + 'h', P.cream, .12, 8)}</defs>` +
+        glow(u + 'g', 1170, 560, 480, P.rose, .3) +
+        card(1480, 330, 22, .6, P.rose, P.mauve, 3, 0) +
+        card(870, 640, -16, .75, P.mauve, P.deep, 1, 1) +
+        card(1310, 600, 13, .95, P.peach, P.rose, 5, 2) +
+        card(1080, 470, -5, 1.15, P.rose, P.deep, 0, 3) +
+        card(1160, 850, -9, .6, P.deep, P.ink, 2, 4) +
+        sparkle(930, 330, 18, P.cream, 'twinkle', 0) + sparkle(1530, 620, 14, P.cream, 'twinkle', 1.5) + sparkle(1260, 230, 10, P.peach, 'twinkle', 3) +
+        ridge(970, 14, 132, P.ink, .9);
+    },
+    // 14 Final verdict — full moon over the sea, lighthouse sweeping
+    u => {
+      const hz = 700, mx = 1000, lx = 1440, ly = 545;
+      return sky(u, [0, .32, .58, .78, .9]) + stars(110, 141, 520) +
+        `<defs><clipPath id="${u}c"><rect width="${W}" height="${hz}"/></clipPath>
+           ${grad(u + 'sea', [[0, P.mauve], [.4, P.deep], [1, P.ink]])}${grad(u + 'beam', [[0, P.cream, .55], [1, P.cream, 0]], 0, 0, 1, 0)}</defs>
+         <g clip-path="url(#${u}c)">${glow(u + 'g', mx, 600, 380, P.cream, .3)}<g class="bob"><circle cx="${mx}" cy="600" r="210" fill="${P.cream}"/><circle cx="${mx - 60}" cy="560" r="34" fill="${P.peach}" opacity=".5"/><circle cx="${mx + 70}" cy="640" r="22" fill="${P.peach}" opacity=".45"/></g></g>
+         <rect y="${hz}" width="${W}" height="${H - hz}" fill="url(#${u}sea)"/>` + reflection(mx, hz, 18, 360, 142) +
+        `<g class="sweep" style="transform-origin:${lx}px ${ly}px"><path d="M${lx},${ly} L${lx - 760},${ly - 90} L${lx - 760},${ly + 70}Z" fill="url(#${u}beam)"/></g>
+         <path d="M1230,${H} L1300,760 Q1340,735 1400,742 L1620,730 L1620,${H}Z" fill="${P.ink}"/>
+         <path d="M${lx - 34},745 L${lx - 22},585 L${lx + 22},585 L${lx + 34},745Z" fill="${P.cream}"/>
+         <path d="M${lx - 30},700 L${lx + 30},700 L${lx + 28},675 L${lx - 28},675Z M${lx - 26},640 L${lx + 26},640 L${lx + 24},615 L${lx - 24},615Z" fill="${P.rose}"/>
+         <rect x="${lx - 28}" y="577" width="56" height="10" fill="${P.ink}"/>
+         <rect x="${lx - 18}" y="533" width="36" height="44" fill="${P.ink}"/>
+         <circle class="flicker" cx="${lx}" cy="${ly + 10}" r="12" fill="${P.peach}"/>
+         <path d="M${lx - 22},533 Q${lx},505 ${lx + 22},533Z" fill="${P.ink}"/>`;
+    },
+  ];
+
+  const grid = document.getElementById('grid');
+  SLIDES.forEach(([title, desc], i) => {
+    const s = document.createElement('section');
+    s.className = 'slide';
+    s.innerHTML =
+      `<svg class="scene" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[i](`s${i}-`)}</svg>` +
+      `<div class="hatch"></div><div class="grain"></div>` +
+      `<div class="text"><div class="num">${i + 1} / ${SLIDES.length}</div><h2></h2><p></p></div>`;
+    s.querySelector('h2').textContent = title;
+    s.querySelector('p').textContent = desc;
+    grid.appendChild(s);
+  });
+
+  // Progress bars + arrow keys
+  const progress = document.getElementById('progress');
+  SLIDES.forEach(() => progress.appendChild(document.createElement('span')));
+  const bars = [...progress.children];
+  const current = () => Math.round(grid.scrollLeft / innerWidth);
+  const paint = () => bars.forEach((b, i) => b.classList.toggle('on', i <= current()));
+  const go = i => grid.scrollTo({ left: Math.max(0, Math.min(SLIDES.length - 1, i)) * innerWidth, behavior: 'smooth' });
+  grid.addEventListener('scroll', paint);
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') go(current() + 1);
+    if (e.key === 'ArrowLeft') go(current() - 1);
+  });
+  // Mouse wheel scrolls up/down → move between pages
+  grid.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); grid.scrollLeft += e.deltaY; }
+  }, { passive: false });
+  paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: Poppins, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+
+  /* One full-screen slide at a time; scroll or swipe sideways, snaps to each page */
+  .grid {
+    display: flex; height: 100vh;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .grid::-webkit-scrollbar { display: none; }
+  .slide {
+    position: relative; overflow: hidden;
+    flex: 0 0 100vw; height: 100vh;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    background: var(--bg); color: var(--ink);
+  }
+
+  /* Wrapped-style background: flat colour, floating accent circles, spinning rings, giant marquee word */
+  .dot  { position: absolute; border-radius: 50%; background: var(--acc); opacity: .28; animation: float 9s ease-in-out infinite alternate; }
+  .ring { position: absolute; border-radius: 50%; border: 2px solid currentColor; opacity: .22; animation: rot 30s linear infinite; }
+  .ring::after { content: ''; position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: currentColor; }
+  .mq { position: absolute; left: 0; white-space: nowrap; font-weight: 900; font-size: clamp(80px, 13vw, 190px); line-height: 1; letter-spacing: -.04em; opacity: .09; animation: mq 26s linear infinite; }
+  .mq.rev { animation-direction: reverse; }
+  @keyframes float { to { transform: translate(40px, -60px) scale(1.2); } }
+  @keyframes rot   { to { transform: rotate(360deg); } }
+  @keyframes mq    { to { transform: translateX(-50%); } }
+
+  .slide .text {
+    position: absolute; inset: 0; z-index: 1;
+    padding: 72px 8vw 48px;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center;
+    pointer-events: none;
+  }
+  /* Words pop up each time a slide comes on screen */
+  .slide .text > * { opacity: 0; transform: translateY(28px) scale(.92); }
+  .slide.active .text > * { animation: pop .6s cubic-bezier(.2, 1.4, .4, 1) forwards; }
+  .slide.active .text h2 { animation-delay: .08s; }
+  .slide.active .text p  { animation-delay: .2s; }
+  @keyframes pop { to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .dot, .ring, .mq { animation: none; }
+    .slide .text > * { transform: none; }
+    .slide.active .text > * { animation: pop .3s ease forwards; }
+  }
+  .num { font-size: 14px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; opacity: .85; margin-bottom: 16px; color: var(--acc2, inherit); }
+  h2 { font-size: clamp(40px, 7.5vw, 92px); line-height: 1; font-weight: 900; letter-spacing: -.04em; margin-bottom: 18px; max-width: 15ch; }
+  p { font-size: clamp(16px, 2.2vw, 22px); line-height: 1.35; font-weight: 600; opacity: .92; max-width: 34ch; }
+
+  /* Progress bars across the top, like Wrapped stories (they take the slide's text colour) */
+  .progress { position: fixed; top: 20px; left: 8vw; right: 8vw; display: flex; gap: 6px; z-index: 10; color: var(--pc, #fff); }
+  .progress span { flex: 1; height: 3px; border-radius: 2px; background: currentColor; opacity: .3; }
+  .progress span.on { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<main class="grid" id="grid"></main>
+
+<script>
+  // The 14 slides, in README order
+  const SLIDES = [
+    ['Intro Splash — "How Cooked Are You?"', 'Sets the vibe + total agents detected on your machine.'],
+    ['First Ever Prompt', 'Nostalgia hook: the exact first sentence you typed in 2026.'],
+    ['Total Tokens & The Harry Potter Meter', 'Big scale reveal: total tokens + how many Harry Potter books.'],
+    ['Words per 1 Million Tokens', 'Efficiency check: how many actual words your million tokens produced.'],
+    ['The API Bill & Subscription ROI', "Shock value: what it would've cost on raw API keys + real-world comparisons."],
+    ['Most Used Agent & Harness Breakdown', 'Bar/race view of every agent you used + Same-Minute Two-Timing callout.'],
+    ['Brainstormer of the Year', 'Which agent & model did all your thinking and planning.'],
+    ['Coder of the Year', 'Which model actually shipped most of your code.'],
+    ['Model of the Year', 'Spinning wheel: interactive spin reveal for your #1 overall model.'],
+    ['Most Active Time Heatmap', 'Dark green → light green → yellow → red → blank hourly chart + Vampire Index.'],
+    ['Longest Session & Spinner Tax', 'Your single biggest marathon chat + total hours waiting on AI.'],
+    ['The Roast Round', 'Favorite word, "You\'re absolutely right!" counter, AI Survival Score, and Side-Project Graveyard.'],
+    ['Collectible Agent Trading Cards', 'Swipeable cards for your top agents/models.'],
+    ['Final Verdict & Pull-Out CVS Receipt', 'Your Cooked Meter rank + full summary card + Work-Safe Blur + Export / 1v1 Friend Blend.'],
+  ];
+  // Flat Wrapped palette: [background, text, accent]
+  const FL = {
+    pink:   ['#d4148e', '#ffffff', '#b2fef5'],
+    mint:   ['#b2fef5', '#d4148e', '#4e00f9'],
+    lime:   ['#d5f772', '#1e1416', '#4e00f9'],
+    violet: ['#4e00f9', '#ffffff', '#d5f772'],
+    ink:    ['#1e1416', '#ffffff', '#b2fef5'],
+    white:  ['#fefefe', '#d4148e', '#4e00f9'],
+  };
+  // Per slide: colour, the giant scrolling word, and which corner the big circle sits in
+  const LOOK = [
+    ['pink',   'COOKED',          'tr'],
+    ['mint',   'FIRST PROMPT',    'tl'],
+    ['lime',   'TOKENS',          'br'],
+    ['violet', 'WORDS',           'tr'],
+    ['ink',    'THE BILL',        'bl'],
+    ['white',  'TOP AGENT',       'tl'],
+    ['pink',   'BIG BRAIN',       'br'],
+    ['violet', 'SHIPPED',         'tl'],
+    ['lime',   'MODEL OF THE YEAR', 'tr'],
+    ['ink',    'AFTER HOURS',     'br'],
+    ['mint',   'MARATHON',        'bl'],
+    ['pink',   'ROASTED',         'tr'],
+    ['violet', 'COLLECT EM',      'tl'],
+    ['ink',    'VERDICT',         'br'],
+  ];
+  // Big circle + ring in one corner, smaller pair in the opposite one
+  function deco(corner, word, i) {
+    const v = corner[0] === 't' ? 'top' : 'bottom', h = corner[1] === 'r' ? 'right' : 'left';
+    const ov = v === 'top' ? 'bottom' : 'top', oh = h === 'right' ? 'left' : 'right';
+    const mqAt = v === 'top' ? 'bottom: 4vh' : 'top: 9vh';
+    return `<div class="dot"  style="width:44vmax;height:44vmax;${h}:-16vmax;${v}:-14vmax"></div>
+      <div class="dot"  style="width:22vmax;height:22vmax;${oh}:-8vmax;${ov}:8vh;animation-delay:-4s"></div>
+      <div class="ring" style="width:50vmax;height:50vmax;${h}:-20vmax;${v}:-18vmax"></div>
+      <div class="ring" style="width:26vmax;height:26vmax;${oh}:-10vmax;${ov}:5vh;animation-direction:reverse"></div>
+      <div class="mq${i % 2 ? ' rev' : ''}" aria-hidden="true" style="${mqAt}">${(word + ' \u2022 ').repeat(10)}</div>`;
+  }
+
+  const grid = document.getElementById('grid');
+  SLIDES.forEach(([title, desc], i) => {
+    const [key, word, corner] = LOOK[i], [bg, ink, acc] = FL[key];
+    const s = document.createElement('section');
+    s.className = 'slide';
+    s.style.cssText = `--bg:${bg};--ink:${ink};--acc:${acc}`;
+    s.innerHTML = deco(corner, word, i) + `<div class="text"><div class="num">${i + 1} / ${SLIDES.length}</div><h2></h2><p></p></div>`;
+    s.querySelector('h2').textContent = title;
+    s.querySelector('p').textContent = desc;
+    grid.appendChild(s);
+  });
+
+  // Progress bars + arrow keys
+  const progress = document.getElementById('progress');
+  SLIDES.forEach(() => progress.appendChild(document.createElement('span')));
+  const bars = [...progress.children];
+  const current = () => Math.round(grid.scrollLeft / innerWidth);
+  const paint = () => {
+    bars.forEach((b, i) => b.classList.toggle('on', i <= current()));
+    progress.style.setProperty('--pc', FL[LOOK[Math.min(current(), SLIDES.length - 1)][0]][1]);
+  };
+  const go = i => grid.scrollTo({ left: Math.max(0, Math.min(SLIDES.length - 1, i)) * innerWidth, behavior: 'smooth' });
+  grid.addEventListener('scroll', paint);
+  // Replay the pop-up whenever a slide becomes the one on screen
+  const slides = [...grid.children];
+  const io = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('active', e.intersectionRatio > .6)), { root: grid, threshold: [0, .6] });
+  slides.forEach(s => io.observe(s));
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') go(current() + 1);
+    if (e.key === 'ArrowLeft') go(current() - 1);
+  });
+  // Mouse wheel scrolls up/down → move between pages
+  grid.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); grid.scrollLeft += e.deltaY; }
+  }, { passive: false });
+  paint();
+</script>
+</body>
+</html>

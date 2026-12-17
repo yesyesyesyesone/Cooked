@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cooked</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; overflow: hidden; font-family: -apple-system, system-ui, sans-serif; }
+
+  /* One full-screen slide at a time; scroll or swipe sideways, snaps to each page */
+  .grid {
+    display: flex; height: 100vh;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .grid::-webkit-scrollbar { display: none; }
+  .slide {
+    position: relative; overflow: hidden;
+    flex: 0 0 100vw; height: 100vh;
+    scroll-snap-align: start; scroll-snap-stop: always;
+    color: #fff;
+  }
+  .slide.dark-text { color: #10230f; }
+  .slide .text {
+    position: absolute; inset: 0; z-index: 1;
+    padding: 72px 8vw 48px;
+    display: flex; flex-direction: column; justify-content: flex-start;
+    max-width: 760px;
+    text-shadow: 0 1px 10px rgba(0,0,0,.35);
+  }
+  .slide.dark-text .text { text-shadow: none; }
+  .num { font-size: 14px; font-weight: 700; letter-spacing: .12em; opacity: .85; margin-bottom: 16px; }
+  h2 { font-size: clamp(36px, 7vw, 80px); line-height: 1; font-weight: 900; letter-spacing: -.03em; margin-bottom: 18px; }
+  p { font-size: clamp(16px, 2.2vw, 22px); line-height: 1.4; max-width: 34ch; }
+
+  /* Progress bars across the top, like Wrapped stories */
+  .progress { position: fixed; top: 20px; left: 8vw; right: 8vw; display: flex; gap: 6px; z-index: 10; }
+  .progress span { flex: 1; height: 3px; border-radius: 2px; background: rgba(255,255,255,.3); }
+  .progress span.on { background: #fff; }
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<main class="grid" id="grid"></main>
+
+<script src="bands.js"></script>
+<script src="looks.js"></script>
+<script>
+  // The 14 slides, in README order
+  const SLIDES = [
+    ['Intro Splash — "How Cooked Are You?"', 'Sets the vibe + total agents detected on your machine.'],
+    ['First Ever Prompt', 'Nostalgia hook: the exact first sentence you typed in 2026.'],
+    ['Total Tokens & The Harry Potter Meter', 'Big scale reveal: total tokens + how many Harry Potter books.'],
+    ['Words per 1 Million Tokens', 'Efficiency check: how many actual words your million tokens produced.'],
+    ['The API Bill & Subscription ROI', "Shock value: what it would've cost on raw API keys + real-world comparisons."],
+    ['Most Used Agent & Harness Breakdown', 'Bar/race view of every agent you used + Same-Minute Two-Timing callout.'],
+    ['Brainstormer of the Year', 'Which agent & model did all your thinking and planning.'],
+    ['Coder of the Year', 'Which model actually shipped most of your code.'],
+    ['Model of the Year', 'Spinning wheel: interactive spin reveal for your #1 overall model.'],
+    ['Most Active Time Heatmap', 'Dark green → light green → yellow → red → blank hourly chart + Vampire Index.'],
+    ['Longest Session & Spinner Tax', 'Your single biggest marathon chat + total hours waiting on AI.'],
+    ['The Roast Round', 'Favorite word, "You\'re absolutely right!" counter, AI Survival Score, and Side-Project Graveyard.'],
+    ['Collectible Agent Trading Cards', 'Swipeable cards for your top agents/models.'],
+    ['Final Verdict & Pull-Out CVS Receipt', 'Your Cooked Meter rank + full summary card + Work-Safe Blur + Export / 1v1 Friend Blend.'],
+  ];
+  // Which recreated look sits behind each slide (indexes into LOOKS; all dark, so white text),
+  // and where the screen centres on it top to bottom (0 top, 1 bottom) when it has to crop:
+  // lower numbers push the light down, clear of the title
+  const PICK = [
+    [0, .5],    // Hill: the big star over the slope
+    [3, .5],    // Rising band: one star, first light
+    [9, .5],    // Sphere
+    [6, .5],    // Horizon
+    [7, .5],    // Eclipse
+    [1, .5],    // Vortex
+    [16, .5],   // Starfield
+    [15, .5],   // Arc
+    [8, .5],    // Loop: the spin
+    [18, .64],  // Wave
+    [11, .5],   // Comet: the long one
+    [5, .5],    // Rainbow streak
+    [21, .36],  // Hourglass
+    [13, .5],   // Hairpin: dark sky up top for the receipt
+  ];
+
+  const grid = document.getElementById('grid');
+  const views = SLIDES.map(([title, desc], i) => {
+    const s = document.createElement('section');
+    s.className = 'slide';
+    s.innerHTML = `<div class="text"><div class="num">${i + 1} / ${SLIDES.length}</div><h2></h2><p></p></div>`;
+    s.querySelector('h2').textContent = title;
+    s.querySelector('p').textContent = desc;
+    grid.appendChild(s);
+    // cover: the look fills the screen and crops, rather than showing past its measured frame
+    const [look, fy] = PICK[i];
+    return Bands.mount(s, { ...LOOKS[look], fit: 'cover', focus: [.5, fy] });
+  });
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => views.forEach(v => v.resize()), 150); });
+
+  // Progress bars + arrow keys
+  const progress = document.getElementById('progress');
+  SLIDES.forEach(() => progress.appendChild(document.createElement('span')));
+  const bars = [...progress.children];
+  const current = () => Math.round(grid.scrollLeft / innerWidth);
+  const paint = () => bars.forEach((b, i) => b.classList.toggle('on', i <= current()));
+  const go = i => grid.scrollTo({ left: Math.max(0, Math.min(SLIDES.length - 1, i)) * innerWidth, behavior: 'smooth' });
+  grid.addEventListener('scroll', paint);
+  addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ') go(current() + 1);
+    if (e.key === 'ArrowLeft') go(current() - 1);
+  });
+  // Mouse wheel scrolls up/down → move between pages
+  grid.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { e.preventDefault(); grid.scrollLeft += e.deltaY; }
+  }, { passive: false });
+  paint();
+</script>
+</body>
+</html>

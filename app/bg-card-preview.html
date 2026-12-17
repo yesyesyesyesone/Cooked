@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cooked — card backgrounds preview</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;900&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0c0c0b; color: #f5f4ee; font-family: Poppins, -apple-system, sans-serif; padding: 24px; }
+  .wall { display: flex; flex-wrap: wrap; gap: 24px; }
+  figure { margin: 0; width: 360px; }
+  /* Same 9:16 story card the deck uses */
+  .card9 { position: relative; width: 360px; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: var(--bg); color: var(--ink); container-type: size; }
+  /* The zone where slide words and charts sit: keep small busy objects out of it */
+  .zone { position: absolute; left: 7%; right: 7%; top: 18%; bottom: 20%; z-index: 1; border: 2px dashed currentColor; border-radius: 10px; opacity: .55; display: grid; place-items: center; font-weight: 900; font-size: 30px; letter-spacing: -.04em; }
+  figcaption { font-size: 13px; font-weight: 600; opacity: .75; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wall" id="wall"></div>
+<script src="backgrounds/registry.js"></script>
+<script>
+  // ?f=bg-f.js  → only that file's backgrounds;  ?all  → every background file
+  const qs = new URLSearchParams(location.search);
+  const files = qs.has('all') ? ['bg-a.js', 'bg-b.js', 'bg-c.js', 'bg-d.js', 'bg-e.js', 'bg-f.js', 'bg-g.js', 'bg-h.js', 'bg-i.js', 'bg-j.js'] : [qs.get('f') || 'bg-a.js'];
+  let left = files.length;
+  const done = () => {
+    const wall = document.getElementById('wall');
+    COOKED_BG.forEach((def, i) => {
+      const f = document.createElement('figure');
+      f.innerHTML = `<div class="card9"><div class="zone">Sample title</div></div><figcaption>${i + 1}. ${def.name} — ${def.id} (${def.palette})</figcaption>`;
+      wall.appendChild(f);
+      try { mountBg(f.querySelector('.card9'), def); } catch (e) { f.querySelector('figcaption').textContent += ' — ERROR ' + e.message; }
+    });
+  };
+  files.forEach(name => {
+    const s = document.createElement('script');
+    s.src = 'backgrounds/' + name; s.async = false;
+    s.onload = s.onerror = () => { if (!--left) done(); };
+    document.body.appendChild(s);
+  });
+</script>
+</body>
+</html>
