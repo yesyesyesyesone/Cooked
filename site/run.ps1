@@ -1,7 +1,7 @@
 # Cooked: Wrapped for your AI coding agents. Nothing to install first.
 #
 # Paste this into Command Prompt or PowerShell:
-#   powershell -ExecutionPolicy Bypass -c "irm https://cooked-7752ee.gitlab.io/run.ps1 | iex"
+#   powershell -ExecutionPolicy Bypass -c "irm https://yesyesyesyesone.github.io/Cooked/run.ps1 | iex"
 #
 # What it does:
 #   1. Uses your Node if it is 22.13 or newer. Otherwise it downloads the official
@@ -16,7 +16,7 @@
   $ProgressPreference = 'SilentlyContinue'
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch {}
 
-  $Base = if ($env:COOKED_BASE) { $env:COOKED_BASE } else { 'https://cooked-7752ee.gitlab.io' }
+  $Base = if ($env:COOKED_BASE) { $env:COOKED_BASE } else { 'https://yesyesyesyesone.github.io/Cooked' }
   $CookedHome = if ($env:COOKED_HOME) { $env:COOKED_HOME } else { Join-Path $env:USERPROFILE '.cooked' }
   $NodeDist = 'https://nodejs.org/dist/latest-v22.x'
 

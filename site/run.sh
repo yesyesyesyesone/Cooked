@@ -1,7 +1,7 @@
 #!/bin/sh
 # Cooked: Wrapped for your AI coding agents. Nothing to install first.
 #
-#   curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh
+#   curl -fsSL https://yesyesyesyesone.github.io/Cooked/run.sh | sh
 #
 # What it does:
 #   1. Uses your Node if it is 22.13 or newer. Otherwise it downloads the official
@@ -13,7 +13,7 @@
 # Pass options after "sh -s --", for example:  ... | sh -s -- --agent claude
 set -eu
 
-COOKED_BASE="${COOKED_BASE:-https://cooked-7752ee.gitlab.io}"
+COOKED_BASE="${COOKED_BASE:-https://yesyesyesyesone.github.io/Cooked}"
 COOKED_HOME="${COOKED_HOME:-$HOME/.cooked}"
 NODE_DIST="https://nodejs.org/dist/latest-v22.x"
 

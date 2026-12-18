@@ -10,15 +10,15 @@
 </p>
 
 <h3 align="center">
-  <a href="https://cooked-7752ee.gitlab.io/">🌐 cooked-7752ee.gitlab.io</a>
+  <a href="https://yesyesyesyesone.github.io/Cooked/">🌐 yesyesyesyesone.github.io/Cooked</a>
 </h3>
 
 <p align="center">
-  <a href="https://cooked-7752ee.gitlab.io/"><img src="https://img.shields.io/badge/%F0%9F%8D%B3%20Open%20the%20website-cooked--7752ee.gitlab.io-FF4D00?style=for-the-badge&labelColor=141210" height="44" alt="Open the website: cooked-7752ee.gitlab.io"></a>
+  <a href="https://yesyesyesyesone.github.io/Cooked/"><img src="https://img.shields.io/badge/%F0%9F%8D%B3%20Open%20the%20website-yesyesyesyesone.github.io%2FCooked-FF4D00?style=for-the-badge&labelColor=141210" height="44" alt="Open the website: yesyesyesyesone.github.io/Cooked"></a>
 </p>
 
 <p align="center">
-  <a href="https://cooked-7752ee.gitlab.io/">Website</a> ·
+  <a href="https://yesyesyesyesone.github.io/Cooked/">Website</a> ·
   <a href="#-get-cooked">Install</a> ·
   <a href="#-tonights-menu">The menu</a> ·
   <a href="#-closed-kitchen">Privacy</a>
@@ -32,7 +32,7 @@
 </p>
 
 <p align="center">
-  <a href="https://cooked-7752ee.gitlab.io/"><img src="docs/hero.jpg" alt="The Cooked homepage: 'How cooked was your year?' next to a kitchen receipt" width="100%"></a>
+  <a href="https://yesyesyesyesone.github.io/Cooked/"><img src="docs/hero.jpg" alt="The Cooked homepage: 'How cooked was your year?' next to a kitchen receipt" width="100%"></a>
 </p>
 
 ## 🎬 See it cook
@@ -66,16 +66,16 @@ Paste one line. Nothing to install first: if you don't have Node, it fetches its
 **macOS / Linux** in Terminal
 
 ```bash
-curl -fsSL https://cooked-7752ee.gitlab.io/run.sh | sh
+curl -fsSL https://yesyesyesyesone.github.io/Cooked/run.sh | sh
 ```
 
 **Windows** in Command Prompt or PowerShell
 
 ```powershell
-powershell -ExecutionPolicy Bypass -c "irm https://cooked-7752ee.gitlab.io/run.ps1 | iex"
+powershell -ExecutionPolicy Bypass -c "irm https://yesyesyesyesone.github.io/Cooked/run.ps1 | iex"
 ```
 
-Your browser opens on `localhost` with your slides a few seconds later. More on the website: **[cooked-7752ee.gitlab.io](https://cooked-7752ee.gitlab.io/)**
+Your browser opens on `localhost` with your slides a few seconds later. More on the website: **[yesyesyesyesone.github.io/Cooked](https://yesyesyesyesone.github.io/Cooked/)**
 
 ### The recipe
 
@@ -149,7 +149,7 @@ Not installed? Cooked skips it. Safari and Screen Time are locked by macOS until
 ## 🧑‍🍳 Run from source
 
 ```bash
-git clone https://gitlab.com/jmm120915/cooked.git && cd cooked
+git clone https://github.com/yesyesyesyesone/Cooked.git && cd cooked
 node bin/cooked.js            # scan + open the slides
 node bin/cooked.js --scan-only
 ```
