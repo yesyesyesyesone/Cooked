@@ -149,12 +149,12 @@ Not installed? Cooked skips it. Safari and Screen Time are locked by macOS until
 ## 🧑‍🍳 Run from source
 
 ```bash
-git clone https://github.com/yesyesyesyesone/Cooked.git && cd cooked
+git clone https://github.com/yesyesyesyesone/Cooked.git && cd Cooked
 node bin/cooked.js            # scan + open the slides
 node bin/cooked.js --scan-only
 ```
 
-Needs Node 22.5 or newer. No dependencies.
+Needs Node 22.13 or newer. No dependencies.
 
 ---
 

@@ -1143,6 +1143,7 @@
       <div class="share ix">
         <button class="btn ghost" data-act="receipt">Show receipt</button>
         <button class="btn" data-act="png">Save image</button>
+        <button class="btn ghost" data-act="safe" aria-label="Work-Safe: hide repo and file names, blur raw quotes">${safe ? 'Work-Safe: ON' : 'Work-Safe Blur'}</button>
       </div>
       <p class="sub" id="blendOut"></p>
       <div class="rcpt-wrap" id="receiptWrap" data-act="receipt" aria-hidden="true">
@@ -1294,6 +1295,7 @@
     if (typing()) return;
     if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); step(1); }
     if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'w' || e.key === 'W') setSafe(!safe);
     if (e.key === 'b' || e.key === 'B') { const i = current(); swapBg(i, (bgOf[i].idx + 1) % COOKED_BG.length); }
   });
   // Mouse wheel scrolls up/down → move between pages
